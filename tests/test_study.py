@@ -1,0 +1,190 @@
+import base64
+from contextlib import closing
+import importlib.util
+from pathlib import Path
+import shutil
+import sqlite3
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import study
+
+
+def sample_pdf(path):
+    text = b"BT /F1 16 Tf 25 60 Td (Folio reads) Tj ET"
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] /Rotate 90 "
+        b"/Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        b"<< /Length " + str(len(text)).encode() + b" >>\nstream\n" + text + b"\nendstream",
+    ]
+    pdf = bytearray(b"%PDF-1.4\n")
+    offsets = []
+    for index, item in enumerate(objects, 1):
+        offsets.append(len(pdf))
+        pdf += f"{index} 0 obj\n".encode() + item + b"\nendobj\n"
+    start = len(pdf)
+    pdf += f"xref\n0 {len(offsets) + 1}\n0000000000 65535 f \n".encode()
+    for offset in offsets:
+        pdf += f"{offset:010d} 00000 n \n".encode()
+    pdf += f"trailer\n<< /Size {len(offsets) + 1} /Root 1 0 R >>\nstartxref\n{start}\n%%EOF\n".encode()
+    path.write_bytes(pdf)
+
+
+class TestStudy(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        self.folder = self.root / "Study folder"
+        self.folder.mkdir()
+        self.pdf = self.folder / "10. Review.pdf"
+        sample_pdf(self.pdf)
+        sample_pdf(self.folder / "2. Intro.pdf")
+        paths = patch.multiple(study, STATE=self.root / "state", CACHE=self.root / "cache")
+        paths.start()
+        self.addCleanup(paths.stop)
+
+    def test_alias_is_path_specific_and_keeps_progress(self):
+        other = self.root / "Other" / self.folder.name
+        other.mkdir(parents=True)
+        sample_pdf(other / self.pdf.name)
+        service = study.Study()
+        original = service.collection(self.folder, "folder")
+        self.assertEqual(original["docs"][0]["title"], "2. Intro")
+        scope = original["scope"]
+        doc = original["docs"][0]["id"]
+        service.position(scope, doc, 1, scope)
+        service.progress(doc, 1, 8500, True, scope)
+        service.bookmark(doc, 1, "Revisit")
+        service.rename_collection(scope, "DBMS Unit 4")
+        reopened = study.Study()
+        self.assertEqual(reopened.recent()[0]["title"], "DBMS Unit 4")
+        renamed = reopened.collection(self.folder, "folder")
+        self.assertEqual(renamed["title"], "DBMS Unit 4")
+        self.assertEqual(renamed["resume"], doc)
+        self.assertEqual(renamed["docs"][0]["bookmarks"][1], "Revisit")
+        self.assertEqual(reopened.reading_status(scope, [(doc, 1)])[doc]["pages"][1], [8500, True])
+        self.assertEqual(reopened.collection(other, "folder")["title"], "Study folder")
+        reopened.reset_progress(scope)
+        self.assertEqual(reopened.collection(self.folder, "folder")["title"], "DBMS Unit 4")
+        self.assertEqual(reopened.rename_collection(scope, ""), "Study folder")
+        self.assertEqual(reopened.collection(self.folder, "folder")["title"], "Study folder")
+        self.assertTrue(self.pdf.is_file())
+
+    def test_progress_only_reset_keeps_position_time_bookmark_and_other_collections(self):
+        service = study.Study()
+        folder = service.collection(self.folder, "folder")
+        standalone = service.collection(self.pdf, "file")
+        scope, other = folder["scope"], standalone["scope"]
+        doc = standalone["docs"][0]["id"]
+        service.position(scope, doc, 2)
+        service.progress(doc, 2, 8500, True, scope)
+        service.progress(doc, 1, 1100, True, other)
+        service.bookmark(doc, 2, "Revisit")
+        service.reset_progress(scope, True)
+
+        status = service.reading_status(scope, [(doc, 2)])
+        self.assertEqual(status[doc], {"reached": 0, "position": 2, "pages": {2: [8500, False]}})
+        self.assertEqual(status["clock"]["focused"], 8500)
+        reopened = study.Study().collection(self.folder, "folder")
+        self.assertEqual(reopened["resume"], doc)
+        self.assertEqual(reopened["docs"][1]["bookmarks"][2], "Revisit")
+        self.assertEqual(service.reading_status(other, [(doc, 2)])[doc]["pages"], {1: [1100, True]})
+
+    def test_bookmark_spread_creates_independent_bookmarks_and_keeps_existing_partner(self):
+        service = study.Study()
+        doc = service.collection(self.pdf, "file")["docs"][0]["id"]
+        saved = service.bookmark(doc, 2, "", "Compare both", 1)
+        self.assertEqual(saved, {"addedPartner": True, "partner": (1, "Page 1", "Compare both")})
+        updated = service.bookmark(doc, 2, "Second page", "", 1)
+        self.assertEqual(updated, {"addedPartner": False, "partner": (1, "Page 1", "Compare both")})
+        service.bookmark(doc, 2, None)
+        entry = service.collection(self.pdf, "file")["docs"][0]
+        self.assertEqual(entry["bookmarks"], {1: "Page 1"})
+        self.assertEqual(entry["bookmarkDescriptions"], {1: "Compare both"})
+        with self.assertRaisesRegex(ValueError, "other page"):
+            service.bookmark(doc, 2, "Invalid spread", "", 3)
+
+    def check_render(self, portable):
+        service = study.Study(portable=portable)
+        opened = service.collection(self.pdf, "file")
+        doc = opened["docs"][0]["id"]
+        meta = service.metadata(doc, opened["scope"])
+        self.assertEqual(meta["total"], 1)
+        self.assertEqual(list(meta["sizes"][0]), [100, 200])
+        image = service.page(doc, 1, 1100)
+        self.assertTrue(base64.b64decode(image["image"].split(",", 1)[1]).startswith(b"\x89PNG"))
+        self.assertLess(image["width"], image["height"])
+        self.assertIn("Folio", [word[0] for word in image["words"]])
+        self.assertTrue(all(0 <= value <= 1 for word in image["words"] for value in word[1:5]))
+        self.assertEqual(service.find_text(doc, " FOLIO   reads "), {"pages": [[1, 1]], "limited": False})
+
+    def test_find_counts_occurrences_and_never_matches_across_pages(self):
+        service = study.Study()
+        doc = service.collection(self.pdf, "file")["docs"][0]["id"]
+        service.extract_text = lambda _: ["A ﬂow\nchart. Flow chart.", "A FLOW CHART.", "flow", "chart"]
+        self.assertEqual(service.find_text(doc, " FLOW chart "), {"pages": [[1, 2], [2, 1]], "limited": False})
+        self.assertEqual(service.find_text(doc, "flow chart", 2), {"pages": [[1, 2]], "limited": True})
+        self.assertEqual(service.find_text(doc, "  "), {"pages": [], "limited": False})
+
+    def test_clock_reopens_merges_window_times_and_resets_only_timers(self):
+        service = study.Study()
+        opened = service.collection(self.folder, "folder")
+        scope = opened["scope"]
+        doc = opened["docs"][0]["id"]
+        epoch = opened["clock"]["epoch"]
+        service.progress(doc, 1, 4500, True, scope, epoch)
+        service.bookmark(doc, 1, "Review")
+        service.write_clock(scope, 17000, 19000, epoch)
+        service.write_clock(scope, 1000, 9000, epoch)
+        service.write_clock(scope, 5000, 12000, epoch)
+        service.write_clock(scope, 5000, 12000, epoch)
+
+        reopened = study.Study()
+        snapshot = reopened.collection(self.folder, "folder")["clock"]
+        self.assertEqual(snapshot, {"elapsed": 13000, "focused": 4500, "epoch": epoch})
+        reset = reopened.reset_clock(scope)
+        self.assertEqual(reset, {"elapsed": 0, "focused": 0, "epoch": epoch + 1})
+        service.write_clock(scope, 19000, 20000, epoch)
+        service.progress(doc, 1, 1000, None, scope, epoch)
+        status = reopened.reading_status(scope, [(doc, 1)])
+        self.assertEqual(status["clock"], reset)
+        self.assertEqual(status[doc]["pages"][1], [0, True])
+        self.assertEqual(reopened.collection(self.folder, "folder")["docs"][0]["bookmarks"][1], "Review")
+        service.write_clock(scope, 22000, 24000, reset["epoch"])
+        service.progress(doc, 1, 1000, None, scope, reset["epoch"])
+        self.assertEqual(reopened.reading_status(scope, [(doc, 1)])["clock"],
+                         {"elapsed": 2000, "focused": 1000, "epoch": epoch + 1})
+
+    def test_bookmark_migration_optional_fields_and_removal(self):
+        study.STATE.mkdir()
+        doc = study.identifier(self.pdf.resolve())
+        with closing(sqlite3.connect(study.STATE / "study.sqlite")) as db, db:
+            db.execute("CREATE TABLE bookmarks (doc TEXT, page INTEGER, title TEXT, PRIMARY KEY (doc, page))")
+            db.execute("INSERT INTO bookmarks VALUES (?, 1, 'Old bookmark')", (doc,))
+        service = study.Study()
+        entry = service.collection(self.pdf, "file")["docs"][0]
+        self.assertEqual(entry["bookmarks"], {1: "Old bookmark"})
+        self.assertEqual(entry["bookmarkDescriptions"], {})
+        service.bookmark(doc, 1, "", "Formula to revisit")
+        reopened = study.Study()
+        entry = reopened.collection(self.pdf, "file")["docs"][0]
+        self.assertEqual(entry["bookmarks"], {1: "Page 1"})
+        self.assertEqual(entry["bookmarkDescriptions"], {1: "Formula to revisit"})
+        reopened.bookmark(doc, 1, None)
+        entry = service.collection(self.pdf, "file")["docs"][0]
+        self.assertEqual(entry["bookmarks"], {})
+        self.assertEqual(entry["bookmarkDescriptions"], {})
+
+    @unittest.skipUnless(all(shutil.which(tool) for tool in ("pdfinfo", "pdftotext", "pdftocairo")),
+                         "Poppler unavailable")
+    def test_poppler_renders_text_and_rotation(self):
+        self.check_render(portable=False)
+
+    @unittest.skipUnless(importlib.util.find_spec("pypdfium2"), "PDFium unavailable")
+    def test_portable_pdfium_renders_text_and_rotation(self):
+        self.check_render(portable=True)

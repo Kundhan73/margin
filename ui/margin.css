@@ -1,0 +1,189 @@
+/* Margin layer: Apple Music-style glass over Folio's reader.
+   Colours come from the active theme; this file only shapes surfaces, spacing and type. */
+
+:root {
+  --m-radius: 18px;
+  --m-gap: 10px;
+  --m-glass: color-mix(in srgb, var(--surface) 78%, transparent);
+  --m-glass-strong: color-mix(in srgb, var(--surface) 92%, transparent);
+  --m-edge: color-mix(in srgb, var(--ink) 9%, transparent);
+  --m-hover: color-mix(in srgb, var(--ink) 8%, transparent);
+  --m-press: color-mix(in srgb, var(--ink) 13%, transparent);
+  --m-blur: blur(26px) saturate(170%);
+  --m-shadow: 0 1px 0 color-mix(in srgb, #fff 6%, transparent) inset, 0 14px 40px -18px var(--shadow);
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  letter-spacing: -0.005em;
+  background:
+    radial-gradient(1200px 700px at 78% -10%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 60%),
+    radial-gradient(900px 600px at -10% 110%, color-mix(in srgb, var(--aux) 10%, transparent), transparent 60%),
+    var(--bg);
+}
+
+/* ---------- buttons ---------- */
+.icon { border-radius: 999px; color: color-mix(in srgb, var(--ink) 78%, transparent); transition: background-color .15s, color .15s; }
+.icon:hover:not(:disabled), .icon[aria-pressed="true"], .icon[aria-expanded="true"]:not(#sidebarButton) { background: var(--m-hover); color: var(--ink); }
+.icon[aria-pressed="true"] { color: var(--accent); }
+.button { border-radius: 999px; font-weight: 600; transition: background-color .15s, filter .15s; }
+.button.small, .button:hover { border-color: transparent; background: var(--m-hover); }
+.button.small:hover { background: var(--m-press); color: var(--ink); }
+.button.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+.button.primary:hover { filter: brightness(1.08); background: var(--accent); }
+
+/* ---------- header: brand, tab pills, quiet actions ---------- */
+.top {
+  height: 58px;
+  background: transparent;
+  border-bottom: 0;
+  padding-inline: 14px;
+}
+.brand { font-size: 23px; font-weight: 800; letter-spacing: -0.045em; gap: 9px; }
+.brand img { width: 30px; height: 30px; border-radius: 8px; }
+.brand span span { color: var(--accent); }
+.collection-tab {
+  border-radius: 999px;
+  background: var(--m-hover);
+  border-color: transparent;
+  padding-inline: 4px 2px;
+}
+.collection-tab:hover { background: var(--m-press); }
+.collection-tab.active {
+  background: var(--m-glass-strong);
+  border-color: var(--m-edge);
+  box-shadow: var(--m-shadow);
+  -webkit-backdrop-filter: var(--m-blur); backdrop-filter: var(--m-blur);
+}
+.collection-switch { font-size: 13px; font-weight: 600; height: 32px; padding-inline: 8px; }
+.collection-switch svg { color: var(--accent); }
+.collection-tab button { border-radius: 999px; }
+.collection-close, .collection-rename { opacity: .55; }
+.collection-tab:hover .collection-close, .collection-tab:hover .collection-rename { opacity: 1; }
+.top-actions { gap: 4px; }
+.theme-toggle { display: none !important; }      /* mode lives in Settings; one control, one place */
+#homeButton { background: var(--m-glass-strong); border: 1px solid var(--m-edge); box-shadow: var(--m-shadow); }
+
+/* ---------- music: a small, quiet pill in the header ---------- */
+.spotify-player {
+  border: 1px solid var(--m-edge);
+  background: var(--m-glass);
+  border-radius: 999px;
+  padding: 2px 4px 2px 3px;
+  width: clamp(170px, 18vw, 240px);
+  -webkit-backdrop-filter: var(--m-blur); backdrop-filter: var(--m-blur);
+}
+.spotify-details { border-radius: 999px; }
+.spotify-art { width: 26px; height: 26px; border-radius: 50%; }
+#spotifyToggle { background: transparent; }
+.spotify-idle-panel, .spotify-playback-panel {
+  border: 1px solid var(--m-edge);
+  border-radius: 20px;
+  background: var(--m-glass-strong);
+  -webkit-backdrop-filter: var(--m-blur); backdrop-filter: var(--m-blur);
+  box-shadow: 0 24px 60px -20px var(--shadow);
+}
+.spotify-cover { border-radius: 14px; }
+#spotifyPanelToggle { background: var(--ink); color: var(--bg); }
+.spotify-ecg-live { stroke: var(--accent); filter: none; }
+
+/* ---------- workspace: floating glass panels ---------- */
+.workspace { padding: 0 var(--m-gap) var(--m-gap); gap: var(--m-gap); }
+.sidebar, .notes {
+  border: 1px solid var(--m-edge) !important;
+  border-radius: var(--m-radius);
+  background: var(--m-glass);
+  -webkit-backdrop-filter: var(--m-blur); backdrop-filter: var(--m-blur);
+  box-shadow: var(--m-shadow);
+  padding: 12px 10px 10px;
+  overflow: hidden;
+}
+.sidebar-nav { padding: 3px; border-radius: 11px; background: color-mix(in srgb, var(--bg) 55%, transparent); }
+.sidebar-nav button { flex: 1; border-radius: 8px; font-size: 12.5px; padding: 6px 8px; border: 0 !important; }
+.sidebar-nav button[aria-pressed="true"] { background: var(--raised); color: var(--ink); box-shadow: 0 1px 3px #0000004d; }
+#deckCount { flex: none; padding-inline: 6px; }
+.deck { border-radius: 13px; padding: 10px 9px; transition: background-color .15s; }
+.deck:hover { background: var(--m-hover); }
+.deck.active { background: var(--m-press); border-color: var(--m-edge); }
+.deck.active .deck-index { color: var(--accent); }
+.deck-name { font-size: 13px; font-weight: 600; color: var(--ink); }
+.deck-meta { font-size: 11px; }
+.deck-rail { height: 3px; background: color-mix(in srgb, var(--ink) 10%, transparent); }
+.deck-rail i, .segment i { background: var(--accent); }
+.export { border-radius: 10px; font-size: 13px; font-weight: 500; color: color-mix(in srgb, var(--ink) 82%, transparent); }
+.export:hover { background: var(--m-hover); }
+.export svg { color: var(--accent); }
+.note-card { border-radius: 14px; background: color-mix(in srgb, var(--ink) 5%, transparent); border-color: transparent; }
+.note-card textarea { border-radius: 10px; border-color: transparent; background: color-mix(in srgb, var(--bg) 70%, transparent); }
+.note-card textarea:focus { border-color: var(--accent); outline: none; }
+
+/* ---------- stage and its toolbar ---------- */
+.stage {
+  border-radius: var(--m-radius);
+  background: color-mix(in srgb, var(--bg) 55%, transparent);
+  border: 1px solid var(--m-edge);
+}
+.toolbar {
+  background: transparent;
+  border-bottom: 0;
+  padding: 8px 10px 6px;
+  min-height: 50px;
+}
+.tool-group {
+  background: var(--m-glass-strong);
+  border: 1px solid var(--m-edge);
+  border-radius: 999px;
+  padding: 3px 5px;
+  box-shadow: var(--m-shadow);
+  -webkit-backdrop-filter: var(--m-blur); backdrop-filter: var(--m-blur);
+}
+.toolbar .icon { width: 32px; height: 32px; min-height: 32px; }
+.page-number input { border: 0; border-radius: 999px; background: var(--m-press); font-weight: 600; width: 50px; padding: 5px 2px; }
+.find-bar { background: transparent; border-bottom: 0; }
+.find-bar input { border-radius: 999px; border-color: transparent; background: var(--m-press); padding: 7px 12px; }
+
+/* ---------- reading progress pill ---------- */
+.progress-dock { opacity: .72; }
+.progress-pill, .progress-details {
+  border-color: var(--m-edge);
+  background: var(--m-glass);
+  -webkit-backdrop-filter: var(--m-blur); backdrop-filter: var(--m-blur);
+}
+.progress-dock:hover .progress-pill, .progress-dock:focus-within .progress-pill, .progress-dock.expanded .progress-pill { background: var(--m-glass-strong); }
+.progress-details { border-radius: 20px; }
+.segment.current { background: color-mix(in srgb, var(--accent), var(--line) 55%); }
+
+/* ---------- home ---------- */
+.home { background: transparent; }
+.hero {
+  border: 1px solid var(--m-edge);
+  border-radius: 26px;
+  background:
+    radial-gradient(600px 300px at 50% 0%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 70%),
+    var(--m-glass);
+  -webkit-backdrop-filter: var(--m-blur); backdrop-filter: var(--m-blur);
+  box-shadow: var(--m-shadow);
+}
+.hero h1 { font-weight: 800; letter-spacing: -0.055em; font-size: clamp(44px, min(8vw, 12vh), 84px); }
+.hero-actions .button { border-radius: 999px; min-height: 46px; padding: 0 22px; }
+.hero-actions .secondary { background: var(--m-hover); border-color: transparent; }
+.recent h2 { font-size: 22px; font-weight: 800; letter-spacing: -0.03em; }
+.recent-item { border-radius: 16px; border-color: var(--m-edge); background: var(--m-glass); }
+.recent-item:hover { background: var(--m-glass-strong); }
+.recent-item svg { color: var(--accent); }
+
+/* ---------- dialogs, toasts, menus ---------- */
+dialog {
+  border-radius: 22px;
+  border: 1px solid var(--m-edge);
+  background: var(--m-glass-strong);
+  -webkit-backdrop-filter: var(--m-blur); backdrop-filter: var(--m-blur);
+  box-shadow: 0 30px 80px -24px var(--shadow);
+}
+dialog h2 { font-weight: 800; letter-spacing: -0.03em; }
+dialog::backdrop { background: rgba(0, 0, 0, .45); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+dialog input[type="text"], dialog textarea, dialog select { border-radius: 10px; }
+#toast { border-radius: 16px; border-color: var(--m-edge); background: var(--m-glass-strong); -webkit-backdrop-filter: var(--m-blur); backdrop-filter: var(--m-blur); }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

@@ -1,0 +1,139 @@
+name: Linux AppImage
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+    paths:
+      - '.github/workflows/linux-appimage.yml'
+      - 'packaging/make_icons.py'
+      - 'packaging/build-deb.sh'
+      - 'packaging/build-appimage.sh'
+      - 'packaging/install-appimage.sh'
+
+permissions:
+  contents: read
+
+jobs:
+  appimage:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Bundle the desktop app
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-gi dbus-x11 libegl1 libgl1 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-xkb1 libxcb-xinput0 libxcb-shape0 libxcb-util1 libxkbcommon-x11-0 libx11-xcb1 libnss3 libxinerama1 libdbus-1-3 libasound2 xvfb xauth openbox wmctrl x11-utils fontconfig fonts-dejavu-core
+          python -m pip install --only-binary=:all: -r requirements.txt 'PySide6==6.10.2' 'pyinstaller>=6,<7'
+          version=1.3.47
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            version="${GITHUB_REF_NAME#v}"
+          fi
+          FOLIO_BUILD_PYTHON=python bash packaging/build-appimage.sh "$version"
+      - name: Launch the AppImage and open a PowerPoint deck
+        run: |
+          work="$(mktemp -d)"
+          export FOLIO_DATA_DIR="$work/state" FOLIO_CACHE_DIR="$work/cache"
+          python -m pip install python-pptx
+          python -c 'from pptx import Presentation; import sys; p=Presentation(); p.slides.add_slide(p.slide_layouts[0]).shapes.title.text="Folio installer check"; p.save(sys.argv[1])' "$work/sample.pptx"
+          image=(dist/*.AppImage)
+          XDG_DATA_HOME="$work/desktop data" "${image[0]}" --appimage-extract-and-run --install
+          test -x "$work/desktop data/folio-appimage/Folio.AppImage"
+          (cd "$work" && "$GITHUB_WORKSPACE/${image[0]}" --appimage-extract usr/folio/_internal/spotify.py >/dev/null)
+          test "$(dbus-run-session -- /usr/bin/python3 "$work/squashfs-root/usr/folio/_internal/spotify.py" status)" = '{"connected": false}'
+          test -s "$work/desktop data/folio-appimage/folio.png"
+          grep -F 'StartupWMClass=Folio' "$work/desktop data/applications/io.folioreader.Folio.desktop"
+          timeout 240 xvfb-run -a bash -e -s -- "${image[0]}" "$work" <<'CHECK'
+          work="$2"
+          openbox >"$work/window-manager.log" 2>&1 &
+          PYTHONFAULTHANDLER=1 "$1" --appimage-extract-and-run "$work/sample.pptx" >"$work/launch.log" 2>&1 &
+          pid=$!
+          cleanup() {
+            if [[ "${ok:-no}" != yes ]]; then cat "$work/launch.log" "$work/window-manager.log"; fi
+            kill "$pid" 2>/dev/null || true
+            wait "$pid" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+          for attempt in {1..150}; do
+            kill -0 "$pid"
+            if compgen -G "$FOLIO_CACHE_DIR/*.pdf" >/dev/null; then break; fi
+            sleep 1
+          done
+          compgen -G "$FOLIO_CACHE_DIR/*.pdf" >/dev/null
+          window="$(wmctrl -l | awk '/Folio/{print $1; exit}')"
+          test -n "$window"
+          for transition in add remove; do
+            wmctrl -i -r "$window" -b "$transition,maximized_vert,maximized_horz"
+            for attempt in {1..20}; do
+              state="$(xprop -id "$window" _NET_WM_STATE)"
+              if [[ "$transition" == add && "$state" == *_NET_WM_STATE_MAXIMIZED_VERT* && "$state" == *_NET_WM_STATE_MAXIMIZED_HORZ* ]]; then break; fi
+              if [[ "$transition" == remove && "$state" != *_NET_WM_STATE_MAXIMIZED_* ]]; then break; fi
+              sleep 0.25
+            done
+            if [[ "$transition" == add ]]; then
+              [[ "$state" == *_NET_WM_STATE_MAXIMIZED_VERT* && "$state" == *_NET_WM_STATE_MAXIMIZED_HORZ* ]]
+            else
+              [[ "$state" != *_NET_WM_STATE_MAXIMIZED_* ]]
+            fi
+          done
+          ok=yes
+          CHECK
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Folio-Linux-AppImage
+          path: dist/*.AppImage
+          if-no-files-found: error
+
+  debian-package:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and verify the Debian package
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y desktop-file-utils
+          version=1.3.47
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            version="${GITHUB_REF_NAME#v}"
+          fi
+          sh packaging/build-deb.sh "$version"
+          package="dist/folio-reader_${version}_all.deb"
+          sudo apt-get install -y "./$package"
+          test -x /usr/bin/folio-reader
+          desktop-file-validate /usr/share/applications/io.folioreader.Folio.desktop
+          test -s /usr/share/icons/hicolor/scalable/apps/io.folioreader.Folio.svg
+          test "$(dpkg-query -W -f='${Version}' folio-reader)" = "$version"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Folio-Debian-Package
+          path: dist/*.deb
+          if-no-files-found: error
+      - name: Attach verified Debian package
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release upload "$GITHUB_REF_NAME" dist/folio-reader_*_all.deb
+
+  publish:
+    if: github.ref_type == 'tag'
+    needs: appimage
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Folio-Linux-AppImage
+      - name: Attach verified Linux AppImage
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release upload "$GITHUB_REF_NAME" Folio_*_Linux_x86_64.AppImage

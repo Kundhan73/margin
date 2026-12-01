@@ -1,0 +1,153 @@
+name: Margin macOS app
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  disk-image:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x86_64
+    runs-on: ${{ matrix.runner }}
+    env:
+      FOLIO_ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Bundle Folio and its runtime
+        run: |
+          test "$(uname -m)" = "$FOLIO_ARCH"
+          python -m pip install --only-binary=:all: -r requirements.txt "PySide6==6.10.2" "pyinstaller>=6,<7"
+          cat > "$RUNNER_TEMP/folio_macos_runtime.py" <<'PYTHON'
+          import faulthandler
+
+          faulthandler.enable()
+          PYTHON
+          python packaging/make_icons.py
+          python -m PyInstaller --noconfirm --name Margin --onedir --windowed \
+            --target-arch "$FOLIO_ARCH" --osx-bundle-identifier com.kundhan.Margin \
+            --runtime-hook "$RUNNER_TEMP/folio_macos_runtime.py" --add-data "ui:ui" --add-data "build/icons/folio.png:ui" --icon build/icons/folio.icns qt_desktop.py
+      - name: Bundle LibreOffice
+        run: |
+          if [[ "$FOLIO_ARCH" == arm64 ]]; then
+            platform=aarch64
+            suffix=aarch64
+            checksum=de943203795e5057785f65515063e2db5eb60b0bb6d8e2534fec59e5cc5fb988
+          else
+            platform=x86_64
+            suffix=x86-64
+            checksum=bb3c35d628780510915ad9e759d7ed898094d7985d01b2181bd1d4ecd94fd159
+          fi
+          image="$RUNNER_TEMP/LibreOffice.dmg"
+          mount="$RUNNER_TEMP/LibreOfficeMount"
+          archive="libreoffice/stable/26.8.3/mac/$platform/LibreOffice_26.8.3_MacOS_$suffix.dmg"
+          verified=false
+          for mirror in https://download.documentfoundation.org https://mirror.kumi.systems/tdf https://mirror.freedif.org/TDF; do
+            if curl --fail --location --retry 2 "$mirror/$archive" --output "$image" &&
+                printf '%s  %s\n' "$checksum" "$image" | shasum -a 256 -c -; then
+              verified=true
+              break
+            fi
+          done
+          test "$verified" = true
+          hdiutil attach "$image" -readonly -nobrowse -mountpoint "$mount"
+          trap 'hdiutil detach "$mount"' EXIT
+          codesign --verify "$mount/LibreOffice.app"
+          plutil -insert NSAppleEventsUsageDescription -string "Margin controls Apple Music so you can play, skip and see what's playing while you study." dist/Margin.app/Contents/Info.plist
+          helpers=dist/Margin.app/Contents/Helpers
+          mkdir -p "$helpers"
+          ditto "$mount/LibreOffice.app" "$helpers/LibreOffice.app"
+          codesign --force --sign - dist/Margin.app
+          codesign --verify dist/Margin.app
+      - name: Build the disk image
+        run: |
+          version=2.0.0
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            version="${GITHUB_REF_NAME#v}"
+            [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          fi
+          mkdir -p dist/disk-image
+          mv dist/Margin.app dist/disk-image/
+          ln -s /Applications dist/disk-image/Applications
+          hdiutil create -volname Margin -srcfolder dist/disk-image -format UDZO \
+            "dist/Margin_${version}_macOS_${FOLIO_ARCH}.dmg"
+      - name: Install from disk image and open a PowerPoint deck
+        run: |
+          image=(dist/*.dmg)
+          work="$(mktemp -d)"
+          pid=
+          cleanup() {
+            if [[ -n "$pid" ]]; then kill "$pid" 2>/dev/null || true; wait "$pid" || true; fi
+            hdiutil detach "$work/mounted" >/dev/null 2>&1 || true
+            rm -rf "$work"
+          }
+          trap cleanup EXIT
+          hdiutil attach "${image[0]}" -nobrowse -readonly -mountpoint "$work/mounted"
+          test "$(readlink "$work/mounted/Applications")" = /Applications
+          mkdir "$work/Applications"
+          ditto "$work/mounted/Margin.app" "$work/Applications/Margin.app"
+          export FOLIO_DATA_DIR="$work/state" FOLIO_CACHE_DIR="$work/cache"
+          python -m pip install python-pptx
+          python -c 'from pptx import Presentation; import sys; p=Presentation(); p.slides.add_slide(p.slide_layouts[0]).shapes.title.text="Folio installer check"; p.save(sys.argv[1])' "$work/sample.pptx"
+          touch "$work/launch.log"
+          open -n -a "$work/Applications/Margin.app" \
+            --env "FOLIO_DATA_DIR=$FOLIO_DATA_DIR" --env "FOLIO_CACHE_DIR=$FOLIO_CACHE_DIR" \
+            --stdout "$work/launch.log" --stderr "$work/launch.log" --args "$work/sample.pptx"
+          for attempt in {1..130}; do
+            pid="$(pgrep -f "Margin.app/Contents/MacOS/Margin" | head -1 || true)"
+            if [[ -n "$pid" ]] && compgen -G "$FOLIO_CACHE_DIR/*.pdf" >/dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat "$work/launch.log"
+          find "$HOME/Library/Logs/DiagnosticReports" -maxdepth 1 -name 'Margin*.ips' -mmin -5 \
+            -exec head -c 20000 {} \; 2>/dev/null || true
+          echo "Margin did not convert the sample PowerPoint deck in time."
+          exit 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Margin-macOS-${{ matrix.arch }}
+          path: dist/*.dmg
+          if-no-files-found: error
+
+  publish:
+    if: github.ref_type == 'tag'
+    needs: disk-image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: Margin-macOS-*
+          merge-multiple: true
+      - name: Publish verified disk images
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          images=(Margin_*_macOS_*.dmg)
+          test "${#images[@]}" -eq 2
+          version="${images[0]#Margin_}"
+          version="${version%%_*}"
+          tag="v$version"
+          if ! gh release view "$tag" --json tagName >/dev/null 2>&1; then
+            gh release create "$tag" --target "$GITHUB_SHA" --title "Margin $version" --notes "Margin for macOS. Python and LibreOffice are included." || gh release view "$tag" --json tagName >/dev/null
+          fi
+          gh release upload "$tag" "${images[@]}"

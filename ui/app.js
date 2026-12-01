@@ -1,0 +1,3197 @@
+"use strict";
+
+const $ = id => document.getElementById(id);
+const icons = {
+  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>',
+  file: '<path d="M7 3h7l5 5v13H5V3h2Zm7 0v6h5M8 13h8m-8 4h6"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/>',
+  moon: '<path d="M20.8 15A9 9 0 0 1 9 3.2 9 9 0 1 0 20.8 15Z"/>',
+  index: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16m-3-12h.1m-.1 4h.1m-.1 4h.1"/>',
+  new: '<path d="M13 4h7v7m0-7-9 9m7 1v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
+  left: '<path d="m15 5-7 7 7 7"/>',
+  right: '<path d="m9 5 7 7-7 7"/>',
+  check: '<path d="m5 12 4 4L19 6"/>',
+  minus: '<path d="M5 12h14"/>',
+  plus: '<path d="M5 12h14m-7-7v14"/>',
+  contrast: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17Z" fill="currentColor" stroke="none"/>',
+  note: '<path d="M5 4h14a1 1 0 0 1 1 1v11l-4 4H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Zm11 16v-4h4M8 9h8m-8 4h6"/>',
+  search: '<circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4.5 4.5"/>',
+  music: '<path d="M10 18V5l10-2v12M10 7l10-2"/><ellipse cx="7" cy="18" rx="3" ry="2"/><ellipse cx="17" cy="15" rx="3" ry="2"/>',
+  play: '<path d="m9 5 11 7-11 7Z"/>',
+  pause: '<path d="M9 5v14m6-14v14"/>',
+  volume: '<path d="M3 9v6h4l5 4V5L7 9H3Zm12 0a4 4 0 0 1 0 6m2-9a8 8 0 0 1 0 12"/>',
+  volumeMuted: '<path d="M3 9v6h4l5 4V5L7 9H3Zm13 1 5 5m0-5-5 5"/>',
+  previousTrack: '<path d="M5 5v14m13-14L8 12l10 7Z"/>',
+  nextTrack: '<path d="M19 5v14M6 5l10 7-10 7Z"/>',
+  swap: '<path d="M4 8h16m-4-4 4 4-4 4m4 4H4m4-4-4 4 4 4"/>',
+  trash: '<path d="M5 7h14m-9-3h4l1 3m-8 0 1 13h8l1-13m-7 4v5m4-5v5"/>',
+  export: '<path d="M12 3v12m-5-5 5 5 5-5M5 15v5h14v-5"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="m10 3-1 3-3 1-3 3 2 2-1 3 2 3 3-1 2 3h3l1-3 3-1 3-3-2-2 1-3-2-3-3 1-2-3Z"/>',
+  bookmark: '<path d="M6 5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16l-6-4-6 4Z"/>',
+  hideUi: '<path d="M3 12s3-5 9-5c2 0 4 .6 5.5 1.5M21 12s-3 5-9 5c-2 0-4-.6-5.5-1.5M4 20 20 4"/><path d="M10 14a3 3 0 0 0 4-4"/>',
+  camera: '<path d="M4 7h4l2-3h4l2 3h4a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.5"/>',
+  fullscreen: '<path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/>',
+  exitFullscreen: '<path d="M4 9h5V4m11 5h-5V4M9 20v-5H4m11 5v-5h5"/>',
+  close: '<path d="m6 6 12 12M18 6 6 18"/>',
+  rename: '<path d="m14 5 5 5M4 20l4-1 12-12-4-4L4 15Z"/>',
+  maximize: '<rect x="5" y="5" width="14" height="14" rx="1.5"/>',
+  collapse: '<path d="M4 4h16M7 15l5-5 5 5"/>',
+  expand: '<path d="M4 4h16M7 10l5 5 5-5"/>'
+};
+const icon = name => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + icons[name] + "</svg>";
+const html = value => String(value).replace(/[&<>"']/g, char =>
+  ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[char]);
+const nice = name => name.replace(/_+/g, " ").replace(/\s{2,}/g, " ").trim();
+const displayTitle = item => item.originalTitle && item.originalTitle !== item.title ? item.title : nice(item.title);
+const parentParts = path => path.split(/[/\\]/).slice(0, -1);
+const between = (number, low, high) => Math.max(low, Math.min(number, high));
+const colors = ["lime", "violet", "aqua", "amber"];
+const themes = window.folioThemes;
+const hotkeys = {
+  openFile: {label:"Open a document", keys:["Ctrl+o","Meta+o"], run:() => void pick("file")},
+  openFolder: {label:"Open a folder", keys:["Ctrl+Shift+o","Meta+Shift+o"], run:() => void pick("folder")},
+  find: {label:"Find in slides", keys:["Ctrl+f","Meta+f"], reader:true, run:openFind},
+  fullscreen: {label:"Toggle full screen", keys:["f"], run:() => void toggleFullscreen()},
+  previous: {label:"Previous page", keys:["ArrowUp","ArrowLeft","Alt+ArrowUp"], reader:true, run:() => void navigate(-1)},
+  next: {label:"Next page", keys:["ArrowDown","ArrowRight","Alt+ArrowDown"], reader:true, run:() => void navigate(1)},
+  zoomIn: {label:"Zoom in", keys:["+","="], reader:true, run:() => changeZoom(zoom + .15)},
+  zoomOut: {label:"Zoom out", keys:["-"], reader:true, run:() => changeZoom(zoom - .15)},
+  fit: {label:"Fit to width", keys:["Alt+0"], reader:true, run:() => changeZoom(1)},
+  deckIndex: {label:"Toggle deck index", keys:["Alt+i"], reader:true, run:toggleDeckIndex},
+  hideUi: {label:"Toggle slide-only view", keys:["h"], reader:true, run:() => setControlsHidden(!controlsHidden)},
+  spotifyPrevious: {label:"Music: Previous track", keys:["Alt+Shift+j"], once:true, run:() => void refreshSpotify("previous")},
+  spotifyToggle: {label:"Music: Play or pause", keys:["Alt+Shift+k"], once:true, run:() => void refreshSpotify("toggle")},
+  spotifyNext: {label:"Music: Next track", keys:["Alt+Shift+l"], once:true, run:() => void refreshSpotify("next")},
+  bookmark: {label:"Bookmark current page", keys:["b"], reader:true, once:true, run:openBookmark}
+};
+
+let token = 0;
+const waiting = new Map();
+const localWindow = window.location?.hostname === "127.0.0.1" && window.location.protocol === "http:";
+let nativeClipboard = false;
+
+function call(method, ...args) {
+  if (localWindow) {
+    const body = JSON.stringify({method, args});
+    return fetch("rpc", {method:"POST", headers:{"Content-Type":"application/json"},
+      body, keepalive:method === "progress" || method === "write_clock" || (method === "note" && body.length < 10000)})
+      .then(async response => {
+        if (!response.ok) throw new Error("Margin’s local reader returned " + response.status + ".");
+        const result = await response.json();
+        if ("error" in result) throw new Error(result.error);
+        return result.value;
+      });
+  }
+  return new Promise((resolve, reject) => {
+    const key = ++token;
+    waiting.set(key, {resolve, reject});
+    try {
+      window.webkit.messageHandlers.folio.postMessage(JSON.stringify({method, args, token:key}));
+    } catch (error) {
+      waiting.delete(key);
+      reject(error);
+    }
+  });
+}
+
+let settings = {theme:"dark", paper:null, sidebar:true, color:"lime", progressMode:"cumulative", pageLayout:"single"};
+let collection, recent = [], current = null;
+const collectionTabs = [];
+let activeTab = null;
+let focused = false, ready = false, zoom = 1, request = 0, generation = 0;
+let diagramDrag = null;
+let selectedNote = null, selection = null, drag = null, noteSide = "right";
+let sessionStart = null, sessionFocus = 0, lastTick = performance.now();
+let resettingClock = false;
+let ignoreScrollUntil = 0, scrollFrame = 0, toastTimer;
+let writes = Promise.resolve();
+let syncTimer;
+const chunks = new Map();
+const loaded = new Set();
+const progressWrites = new Map();
+const readingUpdates = localWindow && typeof BroadcastChannel === "function"
+  ? new BroadcastChannel("folio-reading") : null;
+const readingThreshold = 8000;
+const estimateRefreshMs = 60_000;
+const liveEstimateRefreshMs = 1_000;
+let visitMillis = 0, suppressAutoRead = false;
+
+window.folioBridge = {
+  resolve(key, value) {
+    waiting.get(key)?.resolve(value);
+    waiting.delete(key);
+  },
+  reject(key, value) {
+    waiting.get(key)?.reject(new Error(value));
+    waiting.delete(key);
+  },
+  focus(value) {
+    clock();
+    focused = value;
+    if (!value) flushTime(true);
+    lastTick = performance.now();
+    if (value) scheduleReadingSync();
+  },
+  async flush() {
+    clock();
+    flushTime(true);
+    await writes;
+    await call("closeReady");
+  },
+  pinchZoom: queuePinch
+};
+
+function tell(message) {
+  $("toast").textContent = message;
+  $("toast").hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { $("toast").hidden = true; }, 5600);
+}
+
+function save(method, ...args) {
+  const write = writes.then(() => call(method, ...args));
+  writes = write.catch(error => tell("Couldn’t save changes. " + error.message));
+  return write;
+}
+
+function preference(key, value) {
+  settings[key] = value;
+  save("setting", key, value);
+}
+
+function appearance() {
+  const dark = settings.theme === "dark";
+  const mode = dark ? "dark" : "light";
+  const theme = settings.colorTheme ?? "margin";
+  const root = document.documentElement;
+  root.dataset.theme = mode;
+  root.dataset.palette = theme;
+  for (const [token, color] of Object.entries(themes[theme][mode])) root.style.setProperty("--" + token, color);
+  renderThemePicker(theme, mode);
+  $("themeModeSelect").value = mode;
+  $("theme").innerHTML = icon(dark ? "moon" : "sun") + "<span>" + (dark ? "Dark mode" : "Light mode") + "</span>";
+  $("theme").title = dark ? "Switch to light mode" : "Switch to dark mode";
+  $("theme").setAttribute("aria-pressed", dark);
+  const darkPaper = settings.paper ?? dark;
+  $("pages").classList.toggle("dark-paper", darkPaper);
+  $("paper").setAttribute("aria-pressed", darkPaper);
+}
+
+function themeSwatches(palette) {
+  return '<span class="theme-swatches" aria-hidden="true">' +
+    [palette.bg, palette.surface, palette.accent].map(color =>
+      '<i style="background-color:' + html(color) + '"></i>').join("") + '</span>';
+}
+
+function renderThemePicker(selected, mode) {
+  const currentTheme = themes[selected];
+  $("themeSummary").innerHTML = themeSwatches(currentTheme[mode]) +
+    '<span id="currentThemeName" class="theme-option-label">' + html(currentTheme.label) + '</span>';
+  $("themeOptions").innerHTML = Object.entries(themes).map(([id, theme]) =>
+    '<button type="button" data-theme-choice="' + html(id) + '" aria-pressed="' + (id === selected) + '">' +
+    themeSwatches(theme[mode]) + '<span class="theme-option-label">' + html(theme.label) + '</span></button>').join("");
+}
+
+let themeTransition, themeRequest = 0, requestedMode;
+
+function waveClip(position, phase, toDark) {
+  const edge = toDark ? "0%" : "100%";
+  const points = Array.from({length:33}, (_, index) => {
+    const y = index / 32;
+    const ripple = 4 * Math.sin(y * Math.PI * 3 - phase) +
+      1.2 * Math.sin(y * Math.PI * 7 - phase * 1.5);
+    const x = position + ripple;
+    return (toDark ? x : 100 - x).toFixed(2) + "% " + (y * 100) + "%";
+  });
+  return "polygon(" + [edge + " 0%", ...points, edge + " 100%"].join(",") + ")";
+}
+
+function switchThemeMode(mode) {
+  if (mode !== "dark" && mode !== "light") return;
+  if (mode === (requestedMode ?? settings.theme)) return;
+  const request = ++themeRequest;
+  requestedMode = mode;
+  themeTransition?.skipTransition();
+  const root = document.documentElement;
+  const apply = () => {
+    if (request !== themeRequest || mode === settings.theme) return;
+    preference("theme", mode);
+    appearance();
+  };
+  const finish = () => {
+    if (request !== themeRequest) return;
+    requestedMode = themeTransition = undefined;
+    delete root.dataset.themeWave;
+  };
+  if (!document.startViewTransition || document.hidden ||
+      window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ||
+      mode === settings.theme) {
+    apply();
+    finish();
+    return;
+  }
+
+  const toDark = mode === "dark";
+  root.dataset.themeWave = "";
+  root.style.setProperty("--theme-wave-start", waveClip(-7, 0, toDark));
+  root.style.setProperty("--theme-wave-middle", waveClip(53, 1.1, toDark));
+  root.style.setProperty("--theme-wave-end", waveClip(107, 2.2, toDark));
+  try {
+    themeTransition = document.startViewTransition(apply);
+    themeTransition.ready.catch(() => {});
+    themeTransition.finished.then(finish, finish);
+  } catch {
+    apply();
+    finish();
+  }
+}
+
+function showRecent() {
+  $("recentSection").hidden = recent.length === 0;
+  $("recentList").innerHTML = recent.map((entry, index) =>
+    '<button type="button" class="recent-item" data-recent="' + index + '">' +
+    icon(entry.kind === "folder" ? "folder" : "file") +
+    '<span><strong>' + html(displayTitle(entry)) + '</strong><small>' +
+    (entry.kind === "folder" ? "Study folder" : "Document") + "</small></span>" + icon("right") + "</button>").join("");
+}
+
+async function pick(kind) {
+  try {
+    const path = await call("choose", kind);
+    if (path) await openCollection(path, kind);
+  } catch (error) {
+    tell(error.message);
+  }
+}
+
+function showHome() {
+  $("noteTabView").hidden = true;
+  stopDiagramCapture();
+  hideFinishCelebration();
+  closeFind(false);
+  clearSelection();
+  if (controlsHidden) setControlsHidden(false);
+  if (headerCollapsed) setHeaderCollapsed(false);
+  rememberTab();
+  $("reader").hidden = true;
+  $("home").hidden = false;
+  $("homeButton").hidden = !activeTab;
+  $("homeButton").textContent = "Back to reader";
+  for (const id of ["sidebarButton", "hideUiButton", "collapseHeader"]) $(id).hidden = true;
+  drawCollectionTabs();
+  const activeCollection = collection;
+  call("recent").then(items => { recent = items; if (activeCollection === collection) showRecent(); }).catch(() => {});
+}
+
+function showReader() {
+  $("noteTabView").hidden = true;
+  if ($("reader").hidden && activeTab?.view) {
+    sessionStart = Date.now() - activeTab.view.elapsed;
+    collection.clockCheckpoint = Date.now();
+  }
+  $("home").hidden = true;
+  $("reader").hidden = false;
+  $("homeButton").hidden = false;
+  $("homeButton").textContent = "Home";
+  for (const id of ["sidebarButton", "hideUiButton", "collapseHeader"]) $(id).hidden = false;
+  updateDeckIndex();
+  lastTick = performance.now();
+  drawCollectionTabs();
+  scheduleReadingSync();
+}
+
+function drawCollectionTabs() {
+  const nav = $("collectionTabs");
+  const restoreFocus = nav.contains(document.activeElement);
+  nav.innerHTML = collectionTabs.map((tab, index) => {
+    if (tab.notesCollection) {
+      const label = "Notes · " + displayTitle(tab.notesCollection);
+      const selected = activeTab === tab && !$("noteTabView").hidden;
+      return '<div class="collection-tab' + (selected ? ' active' : '') + '">' +
+        '<button class="collection-switch" type="button" data-switch-tab="' + index +
+        '" aria-pressed="' + selected + '" aria-controls="noteTabView" title="' + html(label) + '">' +
+        icon("note") + '<span>' + html(label) + '</span></button>' +
+        '<button class="collection-close" type="button" data-close-tab="' + index +
+        '" aria-label="' + html("Close " + label) + '" title="Close tab">' + icon("close") + '</button></div>';
+    }
+    const item = tab.collection;
+    const title = displayTitle(item);
+    const peers = collectionTabs.filter(other => other !== tab && other.collection && displayTitle(other.collection) === title);
+    const parent = parentParts(item.path);
+    let depth = 1;
+    while (depth < parent.length && peers.some(other =>
+      parentParts(other.collection.path).slice(-depth).join("/") === parent.slice(-depth).join("/"))) depth++;
+    const context = parent.slice(-depth).join("/");
+    const label = title + (peers.length && context ? " · " + nice(context) : "");
+    const selected = activeTab === tab && !$("reader").hidden;
+    return '<div class="collection-tab' + (selected ? ' active' : '') + '">' +
+      '<button class="collection-switch" type="button" data-switch-tab="' + index +
+      '" aria-pressed="' + selected + '" aria-controls="reader" title="' + html(item.path) + '">' +
+      icon(item.kind === "folder" ? "folder" : "file") + '<span>' + html(label) + '</span></button>' +
+      '<button class="collection-rename" type="button" data-rename-tab="' + index +
+      '" aria-label="' + html("Rename " + label) + '" title="Rename tab">' + icon("rename") + '</button>' +
+      '<button class="collection-close" type="button" data-close-tab="' + index +
+      '" aria-label="' + html("Close " + label) + '" title="Close tab">' + icon("close") + '</button></div>';
+  }).join("");
+  const selected = nav.querySelector('[aria-pressed="true"]');
+  selected?.scrollIntoView({block:"nearest", inline:"nearest"});
+  if (restoreFocus) (selected || nav.querySelector("button") || $("addCollectionTab")).focus({preventScroll:true});
+}
+
+let renameTarget;
+function openTabRename(tab) {
+  renameTarget = tab.collection;
+  const input = $("renameTabName");
+  input.value = displayTitle(renameTarget);
+  $("renameTabDialog").showModal();
+  input.select();
+}
+
+async function renameTab(name) {
+  const item = renameTarget;
+  const button = $("renameTabSave");
+  button.disabled = $("renameTabReset").disabled = true;
+  try {
+    const title = await call("rename_collection", item.path, name);
+    for (const tab of collectionTabs) {
+      if (tab.collection?.path === item.path) tab.collection.title = title;
+    }
+    for (const entry of recent) {
+      if (entry.path === item.path) entry.title = title;
+    }
+    $("renameTabDialog").close();
+    drawCollectionTabs();
+    showRecent();
+  } catch (error) {
+    tell(error.message);
+  } finally {
+    button.disabled = $("renameTabReset").disabled = false;
+  }
+}
+
+function rememberTab() {
+  if (!activeTab || $("reader").hidden) return;
+  clock();
+  flushTime(true);
+  const scroll = $("scroll");
+  const sheet = current?.doc.sheets?.[current.number - 1];
+  activeTab.view = {
+    current, zoom, selectedNote, noteSide, elapsed:studyElapsed(), sessionFocus, visitMillis, suppressAutoRead,
+    pageLayout:settings.pageLayout,
+    bookmarks:!$("bookmarkList").hidden, notes:!$("notes").hidden, progress:!$("progressDetails").hidden,
+    offset:sheet ? scroll.getBoundingClientRect().top - sheet.getBoundingClientRect().top : null,
+    scrollLeft:scroll.scrollLeft, indexTop:$("deckList").scrollTop, bookmarksTop:$("bookmarkList").scrollTop
+  };
+}
+
+function readingLocation() {
+  if (!activeTab || $("reader").hidden || !current) return null;
+  const {doc, number} = current;
+  const sheet = doc.sheets[number - 1];
+  if (!sheet?.isConnected) return null;
+  const scroll = $("scroll");
+  return {
+    doc, number, zoom, suppressAutoRead, pageLayout:settings.pageLayout,
+    offset:scroll.getBoundingClientRect().top - sheet.getBoundingClientRect().top,
+    scrollLeft:scroll.scrollLeft
+  };
+}
+
+function sameReadingLocation(a, b) {
+  return b && a.doc === b.doc && a.number === b.number && a.zoom === b.zoom &&
+    a.pageLayout === b.pageLayout && Math.abs(a.offset - b.offset) < 1 &&
+    Math.abs(a.scrollLeft - b.scrollLeft) < 1;
+}
+
+function updateReadingBack() {
+  const history = activeTab?.readingHistory;
+  const here = history?.length ? readingLocation() : null;
+  $("readingBack").disabled = $("reader").hidden || !history?.some(location => !sameReadingLocation(location, here));
+}
+
+function rememberReadingLocation(location) {
+  if (!location) return;
+  const history = activeTab.readingHistory;
+  if (!sameReadingLocation(location, history.at(-1))) {
+    history.push(location);
+    if (history.length > 30) history.shift();
+  }
+  updateReadingBack();
+}
+
+function goBackInReading() {
+  const history = activeTab?.readingHistory;
+  if (!history?.length || $("reader").hidden) return;
+  const here = readingLocation();
+  while (history.length && sameReadingLocation(history.at(-1), here)) history.pop();
+  const location = history.pop();
+  if (!location) {
+    updateReadingBack();
+    return;
+  }
+
+  deckIntention += 1;
+  closeFind(false);
+  const {doc, number, zoom:previousZoom, offset, scrollLeft, pageLayout, suppressAutoRead:wasSuppressed} = location;
+  changeZoom(previousZoom);
+  activate(doc, number, !wasSuppressed);
+  suppressAutoRead = wasSuppressed;
+  const sameLayout = pageLayout === settings.pageLayout;
+  placePage(doc, number, sameLayout ? offset : undefined);
+  if (sameLayout) $("scroll").scrollLeft = scrollLeft;
+  updateReadingBack();
+  $("scroll").focus({preventScroll:true});
+}
+
+function clearTabView() {
+  stopDiagramCapture();
+  hideFinishCelebration();
+  closeFind(false);
+  clearSelection();
+  generation += 1;
+  deckIntention += 1;
+  nearPages.disconnect();
+  loaded.clear();
+  chunks.clear();
+  $("pages").replaceChildren();
+  $("scroll").scrollTop = $("scroll").scrollLeft = 0;
+  for (const doc of collection?.docs || []) {
+    doc.section = null;
+    doc.sheets = [];
+  }
+}
+
+async function switchCollectionTab(tab) {
+  if (tab.notesCollection) {
+    if (activeTab !== tab) {
+      rememberTab();
+      if (controlsHidden) setControlsHidden(false);
+      if (headerCollapsed) setHeaderCollapsed(false);
+      clearTabView();
+      activeTab = tab;
+      collection = current = null;
+      ready = false;
+    }
+    $("home").hidden = $("reader").hidden = true;
+    $("noteTabView").hidden = false;
+    $("homeButton").hidden = false;
+    $("homeButton").textContent = "Home";
+    for (const id of ["sidebarButton", "hideUiButton", "collapseHeader"]) $(id).hidden = true;
+    $("noteTabTitle").textContent = "Notes · " + displayTitle(tab.notesCollection);
+    void renderNoteCompilation(tab);
+    drawCollectionTabs();
+    return;
+  }
+  if (activeTab === tab) {
+    showReader();
+    return;
+  }
+  rememberTab();
+  clearTabView();
+  activeTab = tab;
+  collection = tab.collection;
+  const view = tab.view;
+  const first = view?.current?.doc || collection.docs.find(doc => doc.id === collection.resume) || collection.docs[0];
+  current = view?.current || {doc:first, number:1};
+  ready = false;
+  zoom = view?.zoom ?? 1;
+  selectedNote = view?.selectedNote ?? null;
+  noteSide = view?.noteSide ?? "right";
+  collection.clockCheckpoint = Date.now();
+  sessionStart = collection.clockCheckpoint - (view?.elapsed ?? collection.clock?.elapsed ?? 0);
+  sessionFocus = view?.sessionFocus ?? collection.clock?.focused ?? 0;
+  visitMillis = view?.visitMillis ?? 0;
+  suppressAutoRead = view?.suppressAutoRead ?? false;
+  $("notes").hidden = !view?.notes;
+  $("notes").classList.toggle("left", noteSide === "left");
+  $("notesButton").setAttribute("aria-expanded", Boolean(view?.notes));
+  setProgressOpen(Boolean(view?.progress));
+  ignoreScrollUntil = performance.now() + 150;
+  showReader();
+  showSidebarView(view?.bookmarks ? "bookmarks" : "decks");
+  buildSections();
+  resizePages();
+  drawBookmarks();
+  drawIndex();
+  updateHeader();
+  updateNotes();
+  updateProgress();
+  if (view) {
+    $("deckList").scrollTop = view.indexTop;
+    $("bookmarkList").scrollTop = view.bookmarksTop;
+  }
+  const batch = generation;
+  const start = current;
+  const done = ensureMetadata(first);
+  void loadCollectionOrder(collection.docs.filter(doc => doc !== first), batch);
+  await done;
+  if (batch !== generation || current !== start) return;
+  if (!first.total) revealSection(first);
+  else if (view?.offset != null && view.pageLayout === settings.pageLayout) {
+    placePage(first, current.number, view.offset);
+    $("scroll").scrollLeft = view.scrollLeft;
+  } else {
+    const restartingAtSavedPage = !view && !tab.requestedPage && collection.resume === first.id && first.reached === 0;
+    jumpTo(first, tab.requestedPage || view?.current?.number || first.position || 1, !restartingAtSavedPage);
+  }
+  tab.requestedPage = null;
+}
+
+function closeCollectionTab(index) {
+  const [tab] = collectionTabs.splice(index, 1);
+  if (tab !== activeTab) {
+    drawCollectionTabs();
+    return;
+  }
+  const next = collectionTabs[index] || collectionTabs[index - 1];
+  if (next) {
+    void switchCollectionTab(next);
+    return;
+  }
+  rememberTab();
+  clearTabView();
+  activeTab = collection = current = null;
+  ready = false;
+  showHome();
+}
+
+function confirmFolderResume(title) {
+  const dialog = $("resumeDialog");
+  $("resumeMessage").textContent = "Continue your progress in “" + title + "” or reset this folder’s reading progress?";
+  dialog.returnValue = "continue";
+  return new Promise(resolve => {
+    dialog.addEventListener("close", () => resolve(dialog.returnValue), {once:true});
+    dialog.showModal();
+  });
+}
+
+async function openCollection(path, kind, requestedPage = null, scope = null) {
+  const ticket = ++request;
+  $("openFolder").disabled = $("openFile").disabled = true;
+  try {
+    const result = await call("collection", path, kind, scope);
+    if (ticket !== request) return;
+    const existing = collectionTabs.find(tab => tab.collection?.path === result.path && tab.collection.scope === result.scope);
+    if (existing) {
+      await switchCollectionTab(existing);
+      return;
+    }
+    if (kind === "folder" && result.previouslyOpened && await confirmFolderResume(result.title) === "reset") {
+      clock();
+      flushTime();
+      await writes;
+      result.clock = await call("reset_progress", result.scope);
+      result.resume = null;
+      result.docs.forEach(doc => { doc.reached = 0; });
+    }
+    if (ticket !== request) return;
+    const tab = {collection:result, requestedPage, readingHistory:[]};
+    collectionTabs.push(tab);
+    await switchCollectionTab(tab);
+  } catch (error) {
+    if (ticket === request) tell("Couldn’t open this selection. " + error.message);
+  } finally {
+    if (ticket === request) $("openFolder").disabled = $("openFile").disabled = false;
+  }
+}
+
+async function loadCollectionOrder(docs, batch) {
+  for (const doc of docs) {
+    if (batch !== generation) break;
+    await ensureMetadata(doc);
+  }
+}
+
+function anchorLayout(change) {
+  const scroll = $("scroll");
+  const anchor = current?.doc.sheets?.[current.number - 1];
+  const previous = anchor?.getBoundingClientRect().top;
+  change();
+  if (anchor?.isConnected && !scroll.closest("[hidden]")) {
+    const shift = anchor.getBoundingClientRect().top - previous;
+    if (Math.abs(shift) > 0.5) {
+      ignoreScrollUntil = performance.now() + 80;
+      scroll.scrollTop += shift;
+    }
+  }
+}
+
+function buildSections() {
+  collection.docs.forEach((doc, index) => {
+    const section = document.createElement("section");
+    section.className = "deck-section";
+    section.dataset.doc = doc.id;
+    section.innerHTML = '<div class="deck-divider"><span>Deck ' + (index + 1) + '</span><strong>' +
+      html(nice(doc.title)) + '</strong></div><div class="deck-sheets"></div>';
+    doc.section = section;
+    doc.sheets = [];
+    chunks.set(section, doc);
+    $("pages").append(section);
+    if (doc.total) buildDeckSheets(doc);
+    else drawPending(doc);
+  });
+}
+
+function drawPending(doc) {
+  const holder = doc.section.lastElementChild;
+  holder.innerHTML = '<div class="sheet pending"><div class="sheet-face" data-ready="false" style="--ratio:16 / 9">' +
+    '<div class="placeholder">' + (doc.error ? '<span>' + html(doc.error) +
+      '</span><button class="button small retry-deck" type="button">Retry deck</button>' :
+      (doc.type === "PDF" ? "Opening PDF…" : "Converting PowerPoint…")) + "</div></div></div>";
+}
+
+function ensureMetadata(doc) {
+  if (doc.total || doc.error) return Promise.resolve();
+  if (doc.loading) return doc.loading;
+  doc.loading = call("metadata", doc.id, collection.scope).then(info => {
+    Object.assign(doc, info);
+    if (collection?.docs.includes(doc)) anchorLayout(() => buildDeckSheets(doc));
+  }).catch(error => {
+    doc.error = error.message;
+    if (collection?.docs.includes(doc)) anchorLayout(() => drawPending(doc));
+  }).finally(() => {
+    doc.loading = null;
+    if (!collection?.docs.includes(doc)) return;
+    drawIndex();
+    updateHeader();
+    updateProgress();
+  });
+  return doc.loading;
+}
+
+function buildDeckSheets(doc) {
+  const fragment = document.createDocumentFragment();
+  let spread;
+  doc.sheets = doc.sizes.map(([w, h], index) => {
+    if (index % 2 === 0) {
+      spread = document.createElement("div");
+      spread.className = "page-spread";
+      spread.dataset.spread = index + 1;
+      fragment.append(spread);
+    }
+    const sheet = document.createElement("div");
+    sheet.className = "sheet";
+    sheet.dataset.page = index + 1;
+    sheet.innerHTML = '<div class="sheet-face" data-ready="false"><div class="placeholder">Loading page…</div></div>' +
+      '<div class="sheet-caption"><span>Page ' + (index + 1) + " / " + doc.total + '</span><span class="caption-status"></span></div>';
+    sheet.firstElementChild.style.setProperty("--ratio", w + " / " + h);
+    spread.append(sheet);
+    return sheet;
+  });
+  doc.section.lastElementChild.replaceChildren(fragment);
+  doc.sheets.forEach(sheet => nearPages.observe(sheet));
+}
+
+function revealSection(doc) {
+  ignoreScrollUntil = performance.now() + 130;
+  $("scroll").scrollTop += doc.section.getBoundingClientRect().top - $("scroll").getBoundingClientRect().top - 12;
+}
+
+async function openDeck(doc, page, recordJump = false) {
+  if (!doc) return;
+  const batch = generation;
+  const intention = ++deckIntention;
+  const origin = recordJump ? readingLocation() : null;
+  if (!doc.total) {
+    revealSection(doc);
+    activate(doc, 1);
+    findReveal = null;
+    if (origin) findReturnSaved = false;
+    rememberReadingLocation(origin);
+    await ensureMetadata(doc);
+  } else if (recordJump) {
+    jumpToReference(doc, page || doc.position || 1);
+    return;
+  }
+  if (batch === generation && intention === deckIntention && doc.total) jumpTo(doc, page || doc.position || 1);
+}
+let deckIntention = 0;
+
+function pageState(doc, page) {
+  if (!doc.pages) doc.pages = {};
+  return doc.pages[page] ||= [0, false];
+}
+
+function activate(doc, number, countProgress = true) {
+  if (current?.doc === doc && current.number === number && ready) return;
+  clock();
+  flushTime();
+  clearSelection();
+  selectedNote = null;
+  current = {doc, number};
+  visitMillis = 0;
+  suppressAutoRead = !countProgress;
+  ready = Boolean(doc.sheets[number - 1]?.rendered);
+  lastTick = performance.now();
+  if (doc.total && countProgress) {
+    doc.position = number;
+    doc.reached = Math.max(doc.reached || 0, number);
+    save("position", collection.path, doc.id, number, collection.scope);
+  }
+  updateHeader();
+  drawIndex();
+  updateNotes();
+  updateProgress();
+  celebrateFinalSlide();
+}
+
+function jumpTo(doc, number, countProgress = true) {
+  if (!doc.total) return;
+  number = between(Number(number) || 1, 1, doc.total);
+  if (current?.doc !== doc || current.number !== number || !ready) activate(doc, number, countProgress);
+  placePage(doc, number);
+}
+
+function jumpToReference(doc, number) {
+  const origin = readingLocation();
+  findReveal = null;
+  jumpTo(doc, number);
+  if (origin && !sameReadingLocation(origin, readingLocation())) {
+    findReturnSaved = false;
+    rememberReadingLocation(origin);
+  }
+}
+
+function placePage(doc, number, offset = -14) {
+  const sheet = doc.sheets[number - 1];
+  const scroll = $("scroll");
+  const bounds = scroll.getBoundingClientRect();
+  const page = sheet.getBoundingClientRect();
+  ignoreScrollUntil = performance.now() + 150;
+  scroll.scrollTop += page.top - bounds.top + offset;
+  if (settings.pageLayout === "dual" && (page.left >= bounds.right || page.right <= bounds.left)) {
+    scroll.scrollLeft += page.left - bounds.left - 12;
+  }
+  void loadPage(doc, sheet);
+}
+
+function assessScroll() {
+  scrollFrame = 0;
+  updateReadingBack();
+  if (!collection || performance.now() < ignoreScrollUntil || $("reader").hidden || drag) return;
+  const bounds = $("scroll").getBoundingClientRect();
+  const scroll = $("scroll");
+  const last = collection.docs[collection.docs.length - 1];
+  if (scroll.scrollHeight > scroll.clientHeight && scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop <= 3 && last.total) {
+    if (settings.pageLayout === "dual") followSpread(last, firstPageOfSpread(last.total));
+    else followScroll(last, last.total);
+    return;
+  }
+  const target = bounds.top + Math.min(104, bounds.height * .26);
+  let hit = document.elementFromPoint(bounds.left + bounds.width / 2, target);
+  let section = hit?.closest(".deck-section");
+  if (!section && settings.pageLayout === "dual") {
+    for (const fraction of [.23, .77]) {
+      hit = document.elementFromPoint(bounds.left + bounds.width * fraction, target);
+      section = hit?.closest(".deck-section");
+      if (section) break;
+    }
+  }
+  if (!section) return;
+  const doc = chunks.get(section);
+  if (settings.pageLayout === "dual") {
+    const spread = hit.closest("[data-spread]");
+    if (spread) followSpread(doc, Number(spread.dataset.spread));
+    else if (current?.doc !== doc) followSpread(doc, 1);
+    return;
+  }
+  const candidate = hit.closest("[data-page]");
+  if (candidate) followScroll(doc, Number(candidate.dataset.page));
+  else if (current?.doc !== doc) followScroll(doc, 1);
+}
+
+function firstPageOfSpread(page) {
+  return page % 2 ? page : page - 1;
+}
+
+function pairedPage(doc, page) {
+  if (settings.pageLayout !== "dual") return null;
+  const partner = page % 2 ? page + 1 : page - 1;
+  return partner <= doc.total ? partner : null;
+}
+
+function followSpread(doc, first) {
+  const before = current && firstPageOfSpread(current.number);
+  if (current?.doc === doc && before === first) return;
+  const prior = current?.doc;
+  const next = prior === doc ? first === before + 2 :
+    prior && first === 1 && before + 1 >= prior.total &&
+      doc === collection.docs[collection.docs.indexOf(prior) + 1];
+  if (next && ready && !suppressAutoRead) setDone(true);
+  activate(doc, first);
+}
+
+function followScroll(doc, page) {
+  if (current && ready && !suppressAutoRead) {
+    const previous = current.doc;
+    const advancesOne = previous === doc ? page === current.number + 1 :
+      current.number === previous.total && page === 1 &&
+      doc === collection.docs[collection.docs.indexOf(previous) + 1];
+    if (advancesOne) setDone(true);
+  }
+  activate(doc, page);
+}
+
+$("scroll").addEventListener("scroll", () => {
+  if (!scrollFrame) scrollFrame = requestAnimationFrame(assessScroll);
+  if (!drag && selection) clearSelection();
+});
+
+const nearPages = new IntersectionObserver(entries => {
+  for (const entry of entries) {
+    const sheet = entry.target;
+    if (!sheet.isConnected) continue;
+    sheet.near = entry.isIntersecting;
+    if (entry.isIntersecting) {
+      const doc = chunks.get(sheet.closest(".deck-section"));
+      if (doc) void loadPage(doc, sheet);
+    }
+  }
+  trimPages();
+}, {root:$("scroll"), rootMargin:"460px 0px"});
+
+function trimPages() {
+  for (const sheet of loaded) {
+    if (loaded.size <= 12) break;
+    if (sheet.near || current?.doc.sheets[current.number - 1] === sheet || selection?.sheet === sheet || diagramDrag?.sheet === sheet) continue;
+    loaded.delete(sheet);
+    sheet.rendered = false;
+    sheet.words = null;
+    const face = sheet.firstElementChild;
+    face.dataset.ready = "false";
+    face.innerHTML = '<div class="placeholder">Loading page…</div>';
+  }
+}
+
+async function loadPage(doc, sheet) {
+  if (!sheet || sheet.rendered || sheet.loading || sheet.failed) return;
+  sheet.loading = true;
+  const number = Number(sheet.dataset.page);
+  const face = sheet.firstElementChild;
+  try {
+    const data = await call("page", doc.id, number, 1750);
+    if (!sheet.isConnected) return;
+    const image = document.createElement("img");
+    image.alt = nice(doc.title) + ", page " + number;
+    image.src = data.image;
+    await image.decode();
+    if (!sheet.isConnected) return;
+    const layer = document.createElement("div");
+    layer.className = "words";
+    layer.setAttribute("aria-label", "Select or click slide text to annotate");
+    const fragment = document.createDocumentFragment();
+    data.words.forEach(([word, x, y, w, h], index) => {
+      const hit = document.createElement("span");
+      hit.className = "word";
+      hit.dataset.word = index;
+      hit.title = word;
+      setRect(hit, [x,y,w,h]);
+      fragment.append(hit);
+    });
+    layer.append(fragment);
+    sheet.words = data.words;
+    sheet.rendered = true;
+    face.dataset.ready = "true";
+    face.replaceChildren(image, layer);
+    drawMarks(doc, sheet);
+    drawFindMarks(sheet);
+    revealFindMatch(sheet);
+    drawCaption(doc, sheet);
+    loaded.add(sheet);
+    if (current?.doc === doc && current.number === number) {
+      ready = true;
+      lastTick = performance.now();
+      updateHeader();
+      celebrateFinalSlide();
+    }
+    trimPages();
+  } catch (error) {
+    if (!sheet.isConnected) return;
+    sheet.failed = true;
+    face.innerHTML = '<div class="placeholder"><span>' + html(error.message) +
+      '</span><button class="button small retry-page" type="button">Retry page</button></div>';
+  } finally {
+    sheet.loading = false;
+  }
+}
+
+let finishTimer;
+
+function hideFinishCelebration() {
+  clearTimeout(finishTimer);
+  $("finishCelebration").hidden = true;
+  $("finishParticles").innerHTML = "";
+  $("finishMessage").textContent = "";
+}
+
+function celebrateFinalSlide() {
+  if (!ready || !activeTab || activeTab.finalSlideCelebrated || $("reader").hidden || !current) return;
+  const {doc, number} = current;
+  if (doc !== collection.docs.at(-1) || !doc.total || number !== doc.total) return;
+
+  activeTab.finalSlideCelebrated = true;
+  const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+  if (!reducedMotion) {
+    const colors = ["#ffd37b", "#f59189", "#83d8c1", "#9cbaff", "#c7a3ed"];
+    $("finishParticles").innerHTML = Array.from({length:54}, (_, index) => {
+      const side = index % 2 ? 1 : -1;
+      const x = side === 1 ? 92 : 8;
+      const distance = 7 + Math.random() * 43;
+      const lift = 24 + Math.random() * 46;
+      return '<i class="finish-confetti" style="--x:' + x + '%;--dx:' + (-side * distance) +
+        'vw;--fly:' + (-lift) + 'vh;--spin:' + (side * (220 + Math.random() * 460)) +
+        'deg;--color:' + colors[index % colors.length] + ';--delay:' + (Math.random() * .24) + 's"></i>';
+    }).join("") + Array.from({length:8}, (_, index) => {
+      const x = index < 4 ? 5 + index * 6 : 77 + (index - 4) * 6;
+      return '<i class="finish-balloon" style="--x:' + x + '%;--delay:' + (index % 4 * .15) +
+        's;--color:' + colors[index % colors.length] + '"></i>';
+    }).join("");
+  }
+  $("finishCelebration").hidden = false;
+  $("finishMessage").textContent = "Final slide reached. Nice work!";
+  finishTimer = setTimeout(hideFinishCelebration, reducedMotion ? 2500 : 3900);
+}
+
+function resizePages() {
+  const scroll = $("scroll");
+  if (!scroll.clientWidth) return;
+  const width = Math.max(250, Math.min(1370, scroll.clientWidth - 42)) * zoom;
+  anchorLayout(() => $("pages").style.setProperty("--page-width", width + "px"));
+}
+new ResizeObserver(resizePages).observe($("scroll"));
+
+async function navigate(delta) {
+  if (!current) return;
+  const {doc, number} = current;
+  if (delta === 1 && ready) setDone(true);
+  if (doc.total && number + delta >= 1 && number + delta <= doc.total) {
+    jumpTo(doc, number + delta);
+    return;
+  }
+  const next = collection.docs[collection.docs.indexOf(doc) + delta];
+  if (next) {
+    if (delta === -1) {
+      await ensureMetadata(next);
+      if (collection?.docs.includes(next)) await openDeck(next, next.total || 1);
+    } else {
+      await openDeck(next, 1);
+    }
+  } else if (delta > 0 && completion().left === 0) {
+    setProgressOpen(true);
+  }
+}
+
+function overallPageNumbers() {
+  let total = 0, page = null, pending = false, unavailable = false;
+  for (const doc of collection?.docs || []) {
+    if (!doc.total) {
+      if (doc.error) unavailable = true;
+      else pending = true;
+      continue;
+    }
+    if (doc === current?.doc && !pending) page = total + current.number;
+    total += doc.total;
+  }
+  return {page, total, pending, unavailable};
+}
+
+async function jumpToOverallPage(number) {
+  const open = collection;
+  if (!open) return;
+  const intention = ++deckIntention;
+  let remaining = Math.max(1, number);
+  let last;
+  for (const doc of open.docs) {
+    await ensureMetadata(doc);
+    if (open !== collection || intention !== deckIntention) return;
+    if (!doc.total) continue;
+    if (remaining <= doc.total) {
+      jumpToReference(doc, remaining);
+      return;
+    }
+    remaining -= doc.total;
+    last = doc;
+  }
+  if (last) jumpToReference(last, last.total);
+}
+
+let activePageSheet;
+function updateHeader() {
+  updateStudyPauseButton();
+  const doc = current?.doc;
+  const sheet = doc?.sheets?.[current.number - 1];
+  if (sheet !== activePageSheet) {
+    activePageSheet?.classList.toggle("active-page", false);
+    sheet?.classList.toggle("active-page", true);
+    activePageSheet = sheet;
+  }
+  const {page, total, pending, unavailable} = overallPageNumbers();
+  $("pageInput").disabled = page === null;
+  if (document.activeElement !== $("pageInput")) $("pageInput").value = page ?? "";
+  $("pageTotal").textContent = pending ? "/ …" : total ? "/ " + total + (unavailable ? "+" : "") : "/ –";
+  $("pageTotal").title = unavailable ? "Total for available decks" : "Total pages";
+  $("markRead").disabled = !ready || !doc?.total;
+  const done = Boolean(doc && current && doc.pages?.[current.number]?.[1]);
+  $("markRead").setAttribute("aria-pressed", done);
+  $("markRead").setAttribute("aria-label", done ? "Mark page unread" : "Mark page read");
+  const index = collection?.docs.indexOf(doc) ?? 0;
+  $("previous").disabled = !current || (index === 0 && current.number <= 1);
+  $("next").disabled = !current || (!doc.total && index >= (collection?.docs.length || 1) - 1);
+  updateReadingBack();
+  $("notesButton").disabled = !doc?.total;
+  $("bookmarkPage").disabled = !doc?.total;
+  const bookmarked = Boolean(doc?.bookmarks?.[current?.number]);
+  $("bookmarkPage").setAttribute("aria-pressed", bookmarked);
+  $("bookmarkPage").title = settings.pageLayout === "dual" && doc?.total
+    ? (bookmarked ? "Edit bookmark for page " : "Bookmark page ") + current.number
+    : bookmarked ? "Edit page bookmark" : "Bookmark this page";
+  $("bookmarkPage").setAttribute("aria-label", $("bookmarkPage").title);
+  $("newWindow").disabled = !doc;
+  $("fit").textContent = zoom === 1 ? "Fit" : Math.round(zoom * 100) + "%";
+}
+
+function progressByDeck(docs) {
+  const furthest = settings.progressMode === "cumulative"
+    ? docs.findLastIndex(doc => doc.reached > 0) : -1;
+  return docs.map((doc, index) => {
+    if (!doc.total) return 0;
+    const through = index < furthest ? doc.total :
+      index === furthest ? Math.min(doc.reached, doc.total) : 0;
+    return through + Object.entries(doc.pages || {}).filter(([page, [, read]]) =>
+      read && Number(page) > through && Number(page) <= doc.total).length;
+  });
+}
+
+function drawIndex() {
+  if (!collection) return;
+  const {docs} = collection;
+  $("deckCount").textContent = docs.length + (docs.length === 1 ? " deck" : " decks");
+  if ($("deckList").dataset.generation !== String(generation)) {
+    $("deckList").dataset.generation = generation;
+    $("deckList").innerHTML = docs.map((doc, index) =>
+      '<button type="button" class="deck" data-deck="' + index + '" title="' + html(nice(doc.title)) +
+      '"><span class="deck-index">' + String(index + 1).padStart(2,"0") +
+      '</span><span><strong class="deck-name">' + html(nice(doc.title)) +
+      '</strong><span class="deck-meta"><span>' + doc.type +
+      '</span><span class="deck-pages"></span></span><span class="deck-rail"><i></i></span></span></button>').join("");
+  }
+  const counts = progressByDeck(docs);
+  docs.forEach((doc, index) => {
+    const active = current?.doc === doc;
+    const row = $("deckList").children[index];
+    if (active && !row.classList.contains("active")) row.scrollIntoView({block:"nearest"});
+    row.classList.toggle("active", active);
+    if (active) row.setAttribute("aria-current", "true");
+    else row.removeAttribute("aria-current");
+    const done = counts[index];
+    row.querySelector(".deck-pages").textContent = doc.total ? done + " / " + doc.total : (doc.error ? "Unavailable" : "Loading");
+    row.querySelector(".deck-rail i").style.width = doc.total ? (done / doc.total * 100) + "%" : "0%";
+  });
+}
+
+function showSidebarView(view) {
+  const bookmarks = view === "bookmarks";
+  $("deckList").hidden = bookmarks;
+  $("bookmarkList").hidden = !bookmarks;
+  $("deckCount").hidden = bookmarks;
+  $("showDecks").setAttribute("aria-pressed", !bookmarks);
+  $("showBookmarks").setAttribute("aria-pressed", bookmarks);
+}
+
+function drawBookmarks() {
+  const rows = collection.docs.flatMap((doc, index) => Object.entries(doc.bookmarks || {})
+    .map(([page, title]) => {
+      const description = doc.bookmarkDescriptions?.[page];
+      return '<div class="bookmark-entry"><button type="button" class="deck bookmark-row" data-deck="' + index +
+        '" data-bookmark-page="' + page + '" title="' + html(description ? title + " — " + description : title) + '">' +
+        icon("bookmark") + '<span><strong class="deck-name">' + html(title) + '</strong><span class="bookmark-location">' +
+        html(nice(doc.title)) + ' · Page ' + page + '</span>' +
+        (description ? '<span class="bookmark-description">' + html(description) + '</span>' : '') +
+        '</span></button><button type="button" class="icon delete-bookmark" aria-label="' +
+        html("Delete bookmark " + title) + '" title="Delete bookmark" data-remove-deck="' + index +
+        '" data-remove-page="' + page + '">' + icon("trash") + '</button></div>';
+    }));
+  $("bookmarkList").innerHTML = rows.join("") ||
+    '<p class="bookmark-empty">Use the bookmark button above a page to save it here.</p>';
+}
+
+let bookmarkTarget;
+function openBookmark() {
+  if (!current?.doc.total || $("bookmarkDialog").open) return;
+  const {doc, number} = current;
+  const title = doc.bookmarks?.[number];
+  const partner = pairedPage(doc, number);
+  const alsoPage = !title && partner && !doc.bookmarks?.[partner] ? partner : null;
+  bookmarkTarget = {doc, number, alsoPage};
+  $("bookmarkTitle").textContent = title ? "Edit bookmark for page " + number : "Bookmark page " + number;
+  $("bookmarkPairOption").hidden = !alsoPage;
+  $("bookmarkPair").checked = false;
+  if (alsoPage) $("bookmarkPairLabel").textContent = "Also bookmark page " + alsoPage;
+  $("bookmarkName").value = title || "";
+  $("bookmarkName").placeholder = "Page " + number;
+  $("bookmarkDescription").value = doc.bookmarkDescriptions?.[number] || "";
+  $("bookmarkRemove").hidden = !title;
+  $("bookmarkDialog").showModal();
+  $("bookmarkName").focus();
+}
+
+async function persistBookmark(doc, number, title, description = "", alsoPage = null) {
+  const result = await save("bookmark", doc.id, number, title, description, ...(alsoPage ? [alsoPage] : []));
+  doc.bookmarks ||= {};
+  doc.bookmarkDescriptions ||= {};
+  if (title === null) {
+    delete doc.bookmarks[number];
+    delete doc.bookmarkDescriptions[number];
+  } else {
+    doc.bookmarks[number] = title || "Page " + number;
+    doc.bookmarkDescriptions[number] = description;
+    if (result?.partner) {
+      const [page, existingTitle, existingDescription] = result.partner;
+      doc.bookmarks[page] = existingTitle;
+      doc.bookmarkDescriptions[page] = existingDescription;
+    }
+  }
+  if (collection?.docs.includes(doc)) {
+    drawBookmarks();
+    updateHeader();
+  }
+  tell(title === null ? "Bookmark removed" : result?.addedPartner ? "Both pages bookmarked" : "Bookmark saved");
+}
+
+async function saveBookmark(title, description = "") {
+  const {doc, number, alsoPage} = bookmarkTarget;
+  const dialog = $("bookmarkDialog");
+  $("bookmarkSave").disabled = $("bookmarkRemove").disabled = true;
+  try {
+    await persistBookmark(doc, number, title, description, title !== null && $("bookmarkPair").checked ? alsoPage : null);
+    dialog.close();
+  } catch {
+    // The shared save handler already reports the error.
+  } finally {
+    $("bookmarkSave").disabled = $("bookmarkRemove").disabled = false;
+  }
+}
+
+function drawCaption(doc, sheet) {
+  sheet.querySelector(".caption-status").textContent = doc.pages?.[sheet.dataset.page]?.[1] ? "Read ✓" : "";
+}
+
+function completion() {
+  const docs = collection?.docs || [];
+  const counts = progressByDeck(docs);
+  const done = counts.reduce((sum, count) => sum + count, 0);
+  const total = docs.reduce((sum, doc) => sum + (doc.total || 0), 0);
+  return {total, done, counts, left: Math.max(0, total - done),
+          pending: docs.some(doc => !doc.total && !doc.error),
+          unavailable: docs.some(doc => doc.error)};
+}
+
+function readingPace() {
+  let sample = 0, timed = 0;
+  for (const doc of collection.docs) {
+    for (const [ms, read] of Object.values(doc.pages || {})) {
+      if (read && ms >= 1000) {
+        sample++;
+        timed += ms;
+      }
+    }
+  }
+  return {sample, timed};
+}
+
+function scheduleReadingSync() {
+  if (!collection || $("reader").hidden) return;
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(() => { void syncReading(); }, 350);
+}
+
+async function syncReading() {
+  const open = collection;
+  if (!open || $("reader").hidden) return;
+  const docs = open.docs.filter(doc => doc.total);
+  if (!docs.length) return;
+  flushTime(true);
+  const settled = writes;
+  try {
+    await settled;
+    const updates = await call("reading_status", open.scope, docs.map(doc => [doc.id, doc.total]));
+    if (open !== collection) return;
+    if (settled !== writes) {
+      scheduleReadingSync();
+      return;
+    }
+    for (const doc of docs) {
+      const change = updates[doc.id];
+      doc.reached = change.reached;
+      doc.pages = change.pages;
+      if (current?.doc !== doc) doc.position = change.position;
+    }
+    const snapshot = updates.clock;
+    const wasReset = snapshot && open.clock?.epoch !== snapshot.epoch;
+    let unsavedFocus = 0;
+    for (const [key, record] of progressWrites) {
+      if (record.scope === open.scope && docs.includes(record.doc)) {
+        if (wasReset) progressWrites.delete(key);
+        else {
+          pageState(record.doc, record.page)[0] += record.ms;
+          unsavedFocus += record.ms;
+        }
+      }
+    }
+    if (snapshot) {
+      open.clock = snapshot;
+      if (wasReset) {
+        open.clockCheckpoint = Date.now();
+        open.estimate = null;
+        visitMillis = 0;
+      }
+      sessionStart = open.clockCheckpoint - snapshot.elapsed;
+      sessionFocus = snapshot.focused + unsavedFocus;
+    }
+    for (const doc of docs) doc.sheets.forEach(sheet => drawCaption(doc, sheet));
+    drawIndex();
+    updateHeader();
+    updateProgress();
+  } catch {
+    // The next focus change or pop-out close will retry.
+  }
+}
+
+function updateProgress() {
+  if (!collection) return;
+  const stats = collection.progressSnapshot = completion();
+  const {total, done, counts, left, pending, unavailable} = stats;
+  const percent = total ? (left === 0 && !pending && !unavailable ? 100 : Math.min(99, Math.floor(done / total * 100))) : 0;
+  const deckNumber = current ? collection.docs.indexOf(current.doc) + 1 : 1;
+  const deckLabel = "Deck " + deckNumber + " of " + collection.docs.length;
+  const motivation = pending ? "Loading decks" : unavailable ? "Some decks couldn’t open" :
+    percent === 100 ? "Study session complete" : percent >= 75 ? "On the home stretch" :
+    percent >= 50 ? "Halfway there" : percent >= 25 ? "Finding your rhythm" :
+    done ? "One page at a time" : "Ready when you are";
+  $("progressPercent").textContent = pending ? "…" : percent + "%";
+  $("motivation").textContent = deckLabel + " · " + motivation;
+  $("remaining").textContent = pending ? done + " counted" : left + " left";
+  $("progressPill").setAttribute("aria-label", percent + " percent complete. " + deckLabel + ". " + left + " pages left. Study timers.");
+  $("totalRail").innerHTML = collection.docs.map((doc, index) => {
+    const fill = doc.total ? counts[index] / doc.total * 100 : 0;
+    return '<span class="segment' + (current?.doc === doc ? ' current' : '') +
+      '" style="flex-grow:' + (doc.total || 3) + '"><i style="width:' + fill + '%"></i></span>';
+  }).join("");
+  updateClocks();
+}
+
+function formatTime(ms) {
+  const seconds = Math.max(0, Math.floor(ms / 1000));
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor(seconds / 60) % 60;
+  return hours ? hours + "h " + minutes + "m" :
+    minutes ? minutes + "m " + (seconds % 60) + "s" : seconds + "s";
+}
+
+function setStudyText(id, value) {
+  const element = $(id);
+  if (element.textContent !== value) element.textContent = value;
+}
+
+function studyElapsed() {
+  if (sessionStart === null) return 0;
+  const end = activeTab?.studyPaused ? collection.clockCheckpoint : Date.now();
+  return end - sessionStart;
+}
+
+function updateStudyPauseButton() {
+  const paused = Boolean(activeTab?.studyPaused);
+  const button = $("pauseStudy");
+  const progressButton = $("pauseStudyProgress");
+  button.disabled = progressButton.disabled = !collection;
+  setStudyText("pauseStudyProgress", paused ? "Resume timer" : "Pause timer");
+  const title = paused ? "Resume study timer" : "Pause study timer";
+  if (button.title === title && button.firstElementChild) return;
+  button.title = title;
+  button.setAttribute("aria-label", button.title);
+  button.classList.toggle("study-paused", paused);
+  buttonIcon("pauseStudy", paused ? "play" : "pause");
+}
+
+$("pauseStudy").onclick = $("pauseStudyProgress").onclick = () => {
+  if (!collection || resettingClock) return;
+  if (activeTab.studyPaused) {
+    const elapsed = studyElapsed();
+    collection.clockCheckpoint = Date.now();
+    sessionStart = collection.clockCheckpoint - elapsed;
+    activeTab.studyPaused = false;
+  } else {
+    clock();
+    flushTime(true);
+    activeTab.studyPaused = true;
+  }
+  lastTick = performance.now();
+  updateStudyPauseButton();
+  updateClocks(true);
+};
+
+function updateClocks(forceEstimate = false) {
+  if (!collection || document.hidden || $("reader").hidden) return;
+  const detailsOpen = !$("progressDetails").hidden && !controlsHidden;
+  const elapsed = studyElapsed();
+  if (detailsOpen) {
+    setStudyText("pageClock", formatTime(current?.doc.pages?.[current.number]?.[0] || 0) +
+      (focused && ready && !activeTab?.studyPaused ? "" : " · paused"));
+    setStudyText("focusClock", formatTime(sessionFocus));
+    setStudyText("elapsedClock", formatTime(elapsed));
+  }
+  const {left, pending, unavailable} = collection.progressSnapshot || completion();
+  let estimate, hint;
+  if (pending) {
+    estimate = "Counting pages…";
+    hint = "Margin is loading the page counts.";
+  } else if (unavailable) {
+    estimate = "A deck is unavailable";
+    hint = "Retry the unavailable deck to estimate the entire folder.";
+  } else if (left === 0) {
+    estimate = "Complete";
+    hint = "You’ve reached the end of your study plan.";
+  } else {
+    const interval = detailsOpen ? liveEstimateRefreshMs : estimateRefreshMs;
+    ({estimate, hint} = getCompletionEstimate(left, elapsed, interval, forceEstimate));
+  }
+  if (detailsOpen) {
+    setStudyText("estimate", estimate);
+    setStudyText("estimateHint", activeTab?.studyPaused ? "Study timer paused. Break time is excluded." : hint);
+  }
+}
+
+function getCompletionEstimate(left, elapsed, interval, force) {
+  const now = performance.now();
+  const cached = collection.estimate;
+  if (!force && cached && now - cached.updatedAt < interval) return cached;
+  const {sample, timed} = readingPace();
+  const ratio = elapsed ? Math.min(1, sessionFocus / elapsed) : 0;
+  let estimate = "Reading pace needed";
+  let hint = "Time counts while a rendered page is in focus. Spend time on two pages for an estimate.";
+  if (sample >= 2 && ratio > 0 && sessionFocus >= 1000) {
+    const active = timed / sample * left;
+    estimate = "≈ " + formatTime(active / ratio);
+    hint = "About " + formatTime(active) + " of focused reading at your pace. The estimate includes time away.";
+  }
+  return (collection.estimate = {estimate, hint, updatedAt:now});
+}
+
+function makeTimeKey(scope, doc, page, epoch) {
+  return JSON.stringify([scope, doc.id, page, epoch]);
+}
+
+function clock() {
+  const now = performance.now();
+  const delta = Math.min(1500, Math.max(0, Math.round(now - lastTick)));
+  lastTick = now;
+  if (resettingClock || activeTab?.studyPaused || !focused || document.hidden || $("reader").hidden || !ready || !current?.doc.total ||
+      document.querySelector?.("dialog[open]")) return;
+  const {doc, number} = current;
+  const {scope} = collection;
+  const epoch = collection.clock?.epoch;
+  const key = makeTimeKey(scope, doc, number, epoch);
+  const record = progressWrites.get(key) || {scope, doc, page:number, epoch, ms:0};
+  record.ms += delta;
+  progressWrites.set(key, record);
+  pageState(doc, number)[0] += delta;
+  sessionFocus += delta;
+  visitMillis += delta;
+  if (visitMillis >= readingThreshold && !suppressAutoRead && !pageState(doc, number)[1]) {
+    setDone(true);
+  }
+}
+
+function flushStudyClock(force, send = save) {
+  if (resettingClock || activeTab?.studyPaused || !collection?.clock || $("reader").hidden) return;
+  const now = Date.now();
+  const start = collection.clockCheckpoint;
+  if (now <= start || (!force && now - start < 15000)) return;
+  collection.clockCheckpoint = now;
+  send("write_clock", collection.scope, start, now, collection.clock.epoch).catch(() => {});
+}
+
+function flushTime(forceClock = false) {
+  flushStudyClock(forceClock);
+  for (const [key, record] of progressWrites) {
+    if (!record.ms) continue;
+    progressWrites.delete(key);
+    save("progress", record.doc.id, record.page, record.ms, null, record.scope, record.epoch).catch(() => {
+      const pending = progressWrites.get(key);
+      if (pending) pending.ms += record.ms;
+      else progressWrites.set(key, record);
+    });
+  }
+}
+
+async function resetStudyClock() {
+  const open = collection;
+  if (!open || resettingClock) return;
+  const confirm = $("confirmResetClock");
+  flushTime(true);
+  confirm.disabled = resettingClock = true;
+  try {
+    const snapshot = await save("reset_clock", open.scope);
+    open.clock = snapshot;
+    open.estimate = null;
+    for (const doc of open.docs) {
+      for (const page of Object.values(doc.pages || {})) page[0] = 0;
+    }
+    if (collection === open) {
+      sessionStart = open.clockCheckpoint = Date.now();
+      sessionFocus = visitMillis = 0;
+      lastTick = performance.now();
+    }
+    readingUpdates?.postMessage(open.scope);
+    $("resetClockDialog").close();
+    updateClocks(true);
+  } catch {
+    // The shared save handler already reports the error.
+  } finally {
+    confirm.disabled = resettingClock = false;
+  }
+}
+
+function openProgressReset() {
+  if (!collection || resettingClock) return;
+  const title = collection.title || (collection.kind === "folder" ? "this folder" : "this document");
+  $("resetProgressMessage").textContent = "Clear the pages marked read and cumulative progress for “" + title + "”?";
+  $("resetProgressDialog").showModal();
+}
+
+async function resetReadingProgress() {
+  const open = collection;
+  const confirm = $("confirmResetProgress");
+  const cancel = $("cancelResetProgress");
+  if (!open || confirm.disabled) return;
+  confirm.disabled = cancel.disabled = true;
+  try {
+    await save("reset_progress", open.scope, true);
+    open.estimate = null;
+    for (const doc of open.docs) {
+      doc.reached = 0;
+      for (const page of Object.values(doc.pages || {})) page[1] = false;
+      if (open === collection) doc.sheets.forEach(sheet => drawCaption(doc, sheet));
+    }
+    if (open === collection) {
+      visitMillis = 0;
+      suppressAutoRead = true;
+      drawIndex();
+      updateHeader();
+      updateProgress();
+    }
+    readingUpdates?.postMessage(open.scope);
+    $("resetProgressDialog").close();
+    tell("Reading progress reset");
+  } catch {
+    // The shared save handler already reports the error.
+  } finally {
+    confirm.disabled = cancel.disabled = false;
+  }
+}
+
+function setDone(done, manual = false) {
+  const {doc, number} = current;
+  const state = pageState(doc, number);
+  if (state[1] === done) return;
+  if (!done && manual) suppressAutoRead = true;
+  state[1] = done;
+  flushTime();
+  save("progress", doc.id, number, 0, done, collection.scope).catch(() => {
+    if (pageState(doc, number)[1] === done) pageState(doc, number)[1] = !done;
+    drawCaption(doc, doc.sheets[number - 1]);
+    drawIndex();
+    updateHeader();
+    updateProgress();
+  });
+  drawCaption(doc, doc.sheets[number - 1]);
+  drawIndex();
+  updateHeader();
+  updateProgress();
+}
+
+function setProgressOpen(open) {
+  $("progressDetails").hidden = !open;
+  $("progressPill").setAttribute("aria-expanded", open);
+  $("progressDock").classList.toggle("expanded", open);
+  if (open) updateClocks(true);
+}
+
+let controlsHidden = false;
+let controlsHintTimer;
+let headerCollapsed = false;
+
+function setHeaderCollapsed(collapsed) {
+  closeSpotifyStatus();
+  closeSpotifyPlayback();
+  headerCollapsed = collapsed;
+  anchorLayout(() => {
+    document.body.classList.toggle("collapsed-header", collapsed);
+    $("expandHeader").hidden = !collapsed;
+    $("spotifyToolbarSlot").hidden = !collapsed;
+    $(collapsed ? "spotifyToolbarSlot" : "spotifyHeaderSlot").append($("spotifyWidget"));
+    $("compactSidebarButton").hidden = !collapsed;
+  });
+  if (!$("reader").hidden) $(collapsed ? "expandHeader" : "collapseHeader").focus({preventScroll:true});
+}
+
+function setControlsHidden(hidden) {
+  if (hidden) {
+    closeFind(false);
+    closeSpotifyStatus();
+    closeSpotifyPlayback();
+  }
+  controlsHidden = hidden;
+  updateFocusMusic();
+  syncSpotifyVisibility();
+  clearSelection();
+  anchorLayout(() => {
+    document.body.classList.toggle("hide-controls", hidden);
+    resizePages();
+  });
+  const hint = $("controlsHint");
+  $("focusExit").hidden = !hidden;
+  clearTimeout(controlsHintTimer);
+  hint.hidden = !hidden;
+  if (hidden) {
+    controlsHintTimer = setTimeout(() => { hint.hidden = true; }, 3000);
+    $("scroll").focus({preventScroll:true});
+  } else if (!$("reader").hidden) {
+    $(headerCollapsed ? "expandHeader" : "hideUiButton").focus({preventScroll:true});
+  }
+}
+
+function updateFullscreenButton() {
+  const full = Boolean(document.fullscreenElement);
+  const button = $("fullscreenButton");
+  buttonIcon("fullscreenButton", full ? "exitFullscreen" : "fullscreen");
+  button.setAttribute("aria-pressed", full);
+  button.setAttribute("aria-label", full ? "Exit full screen" : "Full screen");
+  button.title = full ? "Exit full screen (F)" : "Full screen (F)";
+}
+
+async function toggleFullscreen() {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  } catch {
+    tell("This window couldn’t switch to full screen.");
+  }
+}
+
+function setRect(element, [x,y,w,h]) {
+  element.style.left = (x * 100) + "%";
+  element.style.top = (y * 100) + "%";
+  element.style.width = (w * 100) + "%";
+  element.style.height = (h * 100) + "%";
+}
+
+const findLimit = 1000;
+let findTimer, findRequest = 0, findQuery = "", findResults = [], findIndex = -1;
+let finding = false, findPartial = false, findLimited = false;
+let findReveal, findReturnSaved = false;
+
+function openFind() {
+  if (!collection || $("reader").hidden) return;
+  if (controlsHidden) setControlsHidden(false);
+  anchorLayout(() => { $("findBar").hidden = false; });
+  $("findButton").setAttribute("aria-expanded", true);
+  $("findInput").focus();
+  $("findInput").select();
+}
+
+function closeFind(restoreFocus = true) {
+  if ($("findBar").hidden) return;
+  anchorLayout(() => { $("findBar").hidden = true; });
+  $("findButton").setAttribute("aria-expanded", false);
+  $("findInput").value = "";
+  resetFind();
+  if (restoreFocus) $("scroll").focus({preventScroll:true});
+}
+
+function resetFind(query = "") {
+  clearTimeout(findTimer);
+  findTimer = undefined;
+  findRequest += 1;
+  findQuery = query;
+  findResults = [];
+  findIndex = -1;
+  findReveal = null;
+  findReturnSaved = false;
+  finding = Boolean(query);
+  findPartial = findLimited = false;
+  refreshFind();
+}
+
+function normalizeFind(text) {
+  return text.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
+}
+
+function refreshFind() {
+  const count = findResults.length;
+  const note = findLimited ? " · limit reached" : findPartial ? " · some decks skipped" : "";
+  $("findStatus").textContent = count ? (findIndex + 1) + " / " + count + (finding ? "…" : note) :
+    finding ? "Searching…" : findQuery ? "No matches" + note : "";
+  $("findPrevious").disabled = $("findNext").disabled = !count;
+  loaded.forEach(drawFindMarks);
+}
+
+async function findInCollection(request) {
+  const docs = collection?.docs || [];
+  for (const doc of docs) {
+    const remaining = findLimit - findResults.length;
+    try {
+      const result = await call("find_text", doc.id, findQuery, Math.max(1, remaining));
+      if (request !== findRequest) return;
+      for (const [page, count] of result.pages) {
+        for (let occurrence = 0; occurrence < count && findResults.length < findLimit; occurrence++) {
+          findResults.push({doc, page, occurrence});
+        }
+      }
+      if (findIndex < 0 && findResults.length) selectFind(0);
+      if (result.limited || !remaining && result.pages.length) {
+        findLimited = true;
+        break;
+      }
+    } catch {
+      if (request !== findRequest) return;
+      findPartial = true;
+    }
+    refreshFind();
+  }
+  finding = false;
+  refreshFind();
+}
+
+function selectFind(index) {
+  if (!findResults.length) return;
+  findIndex = (index + findResults.length) % findResults.length;
+  const match = findReveal = findResults[findIndex];
+  const intention = ++deckIntention;
+  refreshFind();
+  void ensureMetadata(match.doc).then(() => {
+    if (intention !== deckIntention || findReveal !== match || !match.doc.total || $("reader").hidden) return;
+    if (!findReturnSaved) {
+      const origin = readingLocation();
+      rememberReadingLocation(origin);
+      findReturnSaved = Boolean(origin);
+    }
+    jumpTo(match.doc, match.page);
+    revealFindMatch(match.doc.sheets[match.page - 1]);
+    updateReadingBack();
+  });
+}
+
+function revealFindMatch(sheet) {
+  if (!findReveal || !sheet?.rendered || findReveal.doc !== current?.doc ||
+      findReveal.page !== current.number || findReveal.doc.sheets[findReveal.page - 1] !== sheet) return;
+  findReveal = null;
+  const target = sheet.querySelector(".find-current");
+  if (!target) return;
+  const scroll = $("scroll");
+  const bounds = scroll.getBoundingClientRect();
+  const hit = target.getBoundingClientRect();
+  ignoreScrollUntil = performance.now() + 150;
+  if (hit.top < bounds.top || hit.bottom > bounds.bottom) {
+    scroll.scrollTop += hit.top - bounds.top - bounds.height * .4;
+  }
+  if (hit.left < bounds.left || hit.right > bounds.right) {
+    scroll.scrollLeft += hit.left - bounds.left - bounds.width * .4;
+  }
+}
+
+function drawFindMarks(sheet) {
+  if (!sheet.words) return;
+  const words = sheet.querySelectorAll(".word");
+  words.forEach(word => word.classList.remove("find-match", "find-current"));
+  if (!findQuery) return;
+  const active = findResults[findIndex];
+  const currentMatch = active?.doc.sheets[active.page - 1] === sheet ? active.occurrence : -1;
+  let text = "";
+  const ranges = sheet.words.map(([word]) => {
+    if (text) text += " ";
+    const start = text.length;
+    text += normalizeFind(word);
+    return [start, text.length];
+  });
+  let from = 0, word = 0, occurrence = 0, match;
+  while ((match = text.indexOf(findQuery, from)) >= 0) {
+    from = match + findQuery.length;
+    while (word < ranges.length && ranges[word][1] <= match) word++;
+    for (let index = word; index < ranges.length && ranges[index][0] < from; index++) {
+      words[index]?.classList.add("find-match");
+      if (occurrence === currentMatch) words[index]?.classList.add("find-current");
+    }
+    occurrence++;
+  }
+}
+
+$("findButton").onclick = openFind;
+$("findPrevious").onclick = () => selectFind(findIndex - 1);
+$("findNext").onclick = () => selectFind(findIndex + 1);
+$("findClose").onclick = () => closeFind();
+$("findInput").addEventListener("input", event => {
+  if (event.isComposing) return;
+  const query = normalizeFind(event.target.value);
+  if (query === findQuery) return;
+  resetFind(query);
+  if (query) {
+    const request = findRequest;
+    findTimer = setTimeout(() => {
+      findTimer = undefined;
+      if (request === findRequest) void findInCollection(request);
+    }, 240);
+  }
+});
+$("findBar").onsubmit = event => event.preventDefault();
+$("findInput").addEventListener("keydown", event => {
+  if (event.key !== "Enter" || event.isComposing) return;
+  event.preventDefault();
+  if (findTimer !== undefined) {
+    clearTimeout(findTimer);
+    findTimer = undefined;
+    void findInCollection(findRequest);
+  } else {
+    selectFind(findIndex + (event.shiftKey ? -1 : 1));
+  }
+});
+
+function drawMarks(doc, sheet) {
+  if (!sheet?.rendered) return;
+  const face = sheet.firstElementChild;
+  face.querySelectorAll(".mark").forEach(mark => mark.remove());
+  const notes = doc.notes.filter(note => note.page === Number(sheet.dataset.page));
+  for (const note of notes) {
+    note.rects.forEach(([x,y,w,h], index) => {
+      const mark = document.createElement("button");
+      mark.type = "button";
+      mark.className = "mark" + (selectedNote === note.id ? " selected" : "");
+      mark.dataset.mark = note.id;
+      mark.dataset.color = note.color;
+      mark.classList.toggle("diagram-mark", Boolean(note.image));
+      mark.setAttribute("aria-label", note.image ? "Open diagram note" : "Open annotation for " + note.quote);
+      if (index > 0) mark.tabIndex = -1;
+      setRect(mark, [x,y,w,h]);
+      face.append(mark);
+    });
+  }
+}
+
+function clearSelection() {
+  selection?.sheet.querySelectorAll(".chosen").forEach(word => word.classList.remove("chosen"));
+  drag?.sheet.querySelectorAll(".chosen").forEach(word => word.classList.remove("chosen"));
+  drag?.layer.classList.remove("selecting");
+  $("selectionToolbar").hidden = true;
+  drag = selection = null;
+}
+
+function closestWord(layer, words, clientX, clientY) {
+  const direct = document.elementFromPoint(clientX, clientY)?.closest(".word");
+  if (direct?.parentElement === layer) return Number(direct.dataset.word);
+  const bounds = layer.getBoundingClientRect();
+  const x = (clientX - bounds.left) / bounds.width;
+  const y = (clientY - bounds.top) / bounds.height;
+  let nearest = null, distance = Infinity;
+  words.forEach(([,wx,wy,w,h], index) => {
+    const dx = Math.max(wx-x, x-(wx+w), 0) * bounds.width;
+    const dy = Math.max(wy-y, y-(wy+h), 0) * bounds.height;
+    const score = dx * dx + 3 * dy * dy;
+    if (score < distance) {
+      distance = score;
+      nearest = index;
+    }
+  });
+  return nearest;
+}
+
+function selectWords(state) {
+  const first = Math.min(state.start, state.end);
+  const last = Math.max(state.start, state.end);
+  [...state.layer.children].forEach((word, index) => {
+    word.classList.toggle("chosen", index >= first && index <= last);
+  });
+  const lines = new Map();
+  const words = state.sheet.words.slice(first, last + 1);
+  for (const [,x,y,w,h,line] of words) {
+    const old = lines.get(line);
+    lines.set(line, old ? [Math.min(old[0], x), Math.min(old[1], y), Math.max(old[2], x+w), Math.max(old[3], y+h)]
+      : [x,y,x+w,y+h]);
+  }
+  return {sheet:state.sheet, doc:state.doc, quote:words.map(([word]) => word).join(" "),
+          rects:[...lines.values()].map(([x,y,r,b]) => [x,y,r-x,b-y])};
+}
+
+function wordSelection(word) {
+  const sheet = word.closest(".sheet");
+  const doc = chunks.get(sheet.closest(".deck-section"));
+  const index = Number(word.dataset.word);
+  activate(doc, Number(sheet.dataset.page));
+  return {sheet, doc, start:index, end:index, layer:word.parentElement};
+}
+
+document.addEventListener("pointerdown", event => {
+  if (event.button === 2 && event.target.closest?.("#pages .sheet")) return;
+  if (selection && !$("selectionToolbar").contains(event.target)) clearSelection();
+}, true);
+
+$("pages").addEventListener("pointerdown", event => {
+  const word = event.target.closest(".word");
+  if (!word || event.button !== 0 || event.isPrimary === false) return;
+  drag = {...wordSelection(word), pointer:event.pointerId, x:event.clientX, y:event.clientY, started:false};
+});
+
+function updateWordDrag(event) {
+  if (!drag || event.pointerId !== drag.pointer) return;
+  const starting = !drag.started;
+  if (starting) {
+    if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 4) return;
+    drag.started = true;
+    if (event.type === "pointermove") drag.layer.setPointerCapture(event.pointerId);
+    drag.layer.classList.add("selecting");
+  }
+  const index = closestWord(drag.layer, drag.sheet.words, event.clientX, event.clientY);
+  if (index !== null && (starting || index !== drag.end)) {
+    drag.end = index;
+    selectWords(drag);
+  }
+}
+
+function showWordSelection(state, event) {
+  selection = selectWords(state);
+  positionSelectionToolbar(event);
+}
+
+function positionSelectionToolbar(event) {
+  const tools = $("selectionToolbar");
+  const stage = tools.parentElement.getBoundingClientRect();
+  tools.hidden = false;
+  tools.style.left = between(event.clientX - stage.left - 30, 5, stage.width - tools.offsetWidth - 5) + "px";
+  tools.style.top = between(event.clientY - stage.top - 45, 47, stage.height - tools.offsetHeight - 5) + "px";
+}
+
+$("pages").addEventListener("contextmenu", event => {
+  const word = event.target.closest(".word");
+  const sheet = event.target.closest(".sheet");
+  if (!word && (!selection || selection.sheet !== sheet)) return;
+  event.preventDefault();
+  if (selection?.sheet === sheet && (!word || word.classList.contains("chosen"))) {
+    positionSelectionToolbar(event);
+  } else {
+    clearSelection();
+    showWordSelection(wordSelection(word), event);
+  }
+  $("copySelection").focus({preventScroll:true});
+});
+
+async function copySelectedText() {
+  const text = selection?.quote;
+  if (!text) return;
+  let copied = false;
+  const copy = event => {
+    if (!event.clipboardData) return;
+    event.clipboardData.setData("text/plain", text);
+    event.preventDefault();
+    copied = true;
+  };
+  try {
+    if (nativeClipboard) {
+      await call("copy_text", text);
+    } else {
+      document.addEventListener("copy", copy, {once:true});
+      try {
+        document.execCommand?.("copy");
+      } catch {
+        // Some browser engines only support the async clipboard API.
+      } finally {
+        document.removeEventListener("copy", copy);
+      }
+      if (!copied) await navigator.clipboard.writeText(text);
+    }
+    tell("Text copied");
+  } catch {
+    tell("Couldn’t copy the selected text.");
+  }
+}
+
+document.addEventListener("pointermove", updateWordDrag);
+document.addEventListener("pointerup", event => {
+  if (!drag || event.pointerId !== drag.pointer) return;
+  updateWordDrag(event);
+  const finished = drag;
+  drag = null;
+  finished.layer.classList.remove("selecting");
+  if (finished.started) showWordSelection(finished, event);
+});
+document.addEventListener("pointercancel", event => {
+  if (drag?.pointer === event.pointerId) clearSelection();
+});
+$("pages").addEventListener("dblclick", event => {
+  const word = event.target.closest(".word");
+  if (!word || event.button !== 0) return;
+  clearSelection();
+  showWordSelection(wordSelection(word), event);
+});
+
+function placeNotes(sheet, rects) {
+  const stage = $("stage") || $("scroll").parentElement;
+  const workspace = stage.parentElement.getBoundingClientRect();
+  if (!rects?.length) {
+    noteSide = "right";
+    return;
+  }
+  const bounds = sheet.firstElementChild.getBoundingClientRect();
+  const selectionLeft = bounds.left + Math.min(...rects.map(rect => rect[0])) * bounds.width;
+  const selectionRight = bounds.left + Math.max(...rects.map(rect => rect[0] + rect[2])) * bounds.width;
+  const leftSpace = selectionLeft - workspace.left - ($("sidebar").hidden ? 0 : $("sidebar").offsetWidth);
+  noteSide = leftSpace > workspace.right - selectionRight ? "left" : "right";
+}
+
+function showNotes(show) {
+  if (!show) stopDiagramCapture();
+  anchorLayout(() => {
+    $("notes").hidden = !show;
+    $("notes").classList.toggle("left", noteSide === "left");
+  });
+  $("notesButton").setAttribute("aria-expanded", show);
+  if (show) updateNotes();
+}
+
+function saveNote(doc, note) {
+  save("note", doc.id, {...note});
+}
+
+function addNote(annotate, pageOnly = false, anchor = selection) {
+  if (!current?.doc.total || (!anchor && !pageOnly)) return;
+  const doc = pageOnly ? current.doc : anchor.doc;
+  const page = pageOnly ? current.number : Number(anchor.sheet.dataset.page);
+  const note = {id:Array.from(crypto.getRandomValues(new Uint32Array(4)), value => value.toString(16).padStart(8,"0")).join(""),
+    page, quote:pageOnly ? "" : anchor.quote, rects:pageOnly ? [] : anchor.rects,
+    color:settings.color, body:"", annotate};
+  if (anchor?.image && !pageOnly) note.image = anchor.image;
+  doc.notes.push(note);
+  saveNote(doc, note);
+  clearSelection();
+  selectedNote = note.id;
+  if (annotate) {
+    placeNotes(doc.sheets[page - 1], note.rects);
+    showNotes(true);
+  } else {
+    updateNotes();
+    tell("Highlight saved");
+  }
+  drawMarks(doc, doc.sheets[page - 1]);
+  if (annotate) $("noteList").querySelector('[data-note="' + note.id + '"] textarea')?.focus();
+}
+
+function stopDiagramCapture() {
+  $("captureDiagram").setAttribute("aria-pressed", "false");
+  $("pages").classList.remove("capturing-diagram");
+  diagramDrag?.box.remove();
+  diagramDrag = null;
+}
+
+$("captureDiagram").onclick = () => {
+  if ($("pages").classList.contains("capturing-diagram")) {
+    stopDiagramCapture();
+    return;
+  }
+  clearSelection();
+  $("captureDiagram").setAttribute("aria-pressed", "true");
+  $("pages").classList.add("capturing-diagram");
+  tell("Drag around a diagram on one page. Press Esc to cancel.");
+};
+
+function diagramRect(state, event) {
+  const {bounds, startX, startY} = state;
+  const x = between(event.clientX - bounds.left, 0, bounds.width);
+  const y = between(event.clientY - bounds.top, 0, bounds.height);
+  return [Math.min(x, startX), Math.min(y, startY), Math.abs(x - startX), Math.abs(y - startY)];
+}
+
+$("pages").addEventListener("pointerdown", event => {
+  const pages = $("pages");
+  if (!pages.classList.contains("capturing-diagram") || event.button !== 0 || !event.isPrimary) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  const face = event.target.closest(".sheet-face");
+  const image = face?.querySelector(":scope > img");
+  if (!image?.naturalWidth) return;
+  const bounds = image.getBoundingClientRect();
+  const box = document.createElement("div");
+  box.className = "diagram-selection";
+  box.setAttribute("aria-hidden", "true");
+  face.append(box);
+  diagramDrag = {sheet:face.parentElement, image, bounds, box, pointer:event.pointerId,
+    startX:event.clientX - bounds.left, startY:event.clientY - bounds.top};
+  pages.setPointerCapture(event.pointerId);
+}, true);
+
+$("pages").addEventListener("pointermove", event => {
+  if (diagramDrag?.pointer !== event.pointerId) return;
+  const {bounds, box} = diagramDrag;
+  const [x,y,w,h] = diagramRect(diagramDrag, event);
+  setRect(box, [x/bounds.width,y/bounds.height,w/bounds.width,h/bounds.height]);
+});
+
+$("pages").addEventListener("pointerup", event => {
+  if (diagramDrag?.pointer !== event.pointerId) return;
+  const {bounds, image, sheet, box} = diagramDrag;
+  const [x,y,w,h] = diagramRect(diagramDrag, event);
+  box.remove();
+  diagramDrag = null;
+  if (w < 8 || h < 8) {
+    tell("Drag a rectangle around the diagram.");
+    return;
+  }
+  const rect = [x/bounds.width,y/bounds.height,w/bounds.width,h/bounds.height];
+  const [sx,sy,sw,sh] = rect.map((value, index) => value * (index % 2 ? image.naturalHeight : image.naturalWidth));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(sw));
+  canvas.height = Math.max(1, Math.round(sh));
+  let capture;
+  try {
+    canvas.getContext("2d").drawImage(image, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+    capture = canvas.toDataURL("image/jpeg", 0.92);
+  } catch {
+    tell("Couldn’t capture the diagram. Try again.");
+    return;
+  }
+  const doc = chunks.get(sheet.closest(".deck-section"));
+  stopDiagramCapture();
+  activate(doc, Number(sheet.dataset.page));
+  addNote(true, false, {doc, sheet, quote:"", rects:[rect], image:capture});
+});
+
+$("pages").addEventListener("lostpointercapture", event => {
+  if (diagramDrag?.pointer === event.pointerId) stopDiagramCapture();
+});
+
+function validDiagramImage(image) {
+  return typeof image === "string" && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(image);
+}
+
+function updateNotes() {
+  if ($("notes").hidden || !current) return;
+  const {doc, number} = current;
+  const notes = doc.notes?.filter(note => note.page === number) || [];
+  $("notesPage").textContent = "Page " + number + (doc.total ? " of " + doc.total : "");
+  $("addPageNote").disabled = $("captureDiagram").disabled = !doc.total;
+  $("noteList").innerHTML = notes.length ? notes.map(note => {
+    const swatches = colors.map(color => '<button class="swatch" data-color="' + color +
+      '" type="button" aria-label="' + color + '" title="' + color + '" aria-pressed="' +
+      (note.color === color) + '"></button>').join("");
+    return '<article class="note-card' + (note.id === selectedNote ? ' selected' : '') + '" data-note="' +
+      html(note.id) + '" data-color="' + html(note.color) + '"><button class="quote" type="button">' +
+      html(note.image ? "Diagram capture" : note.quote || "Page note") + "</button>" +
+      diagramThumbnail(note.image) +
+      (note.annotate || note.body ? '<textarea aria-label="Annotation" placeholder="Write a note…">' +
+        html(note.body) + '</textarea>' : '<button type="button" class="button small add-body">Add note</button>') +
+      '<div class="note-controls"><span>' + swatches + '</span><button class="icon delete-note" type="button" title="Delete annotation" aria-label="Delete annotation">' +
+      icon("trash") + "</button></div></article>";
+  }).join("") : '<p class="empty-notes">Click or drag across slide text to link a note. Use Capture diagram to save part of a page.</p>';
+}
+
+$("noteList").addEventListener("input", event => {
+  if (event.target.tagName !== "TEXTAREA" || !current) return;
+  const note = current.doc.notes.find(item => item.id === event.target.closest("[data-note]").dataset.note);
+  if (note) {
+    note.body = event.target.value;
+    saveNote(current.doc, note);
+  }
+});
+
+$("noteList").addEventListener("click", event => {
+  const card = event.target.closest("[data-note]");
+  const button = event.target.closest("button");
+  if (!card || !button || !current) return;
+  const {doc, number} = current;
+  const note = doc.notes.find(item => item.id === card.dataset.note);
+  if (!note) return;
+  if (button.matches("[data-expand-diagram]")) {
+    showDiagram(note.image);
+    return;
+  }
+  if (button.classList.contains("delete-note")) {
+    doc.notes = doc.notes.filter(item => item !== note);
+    selectedNote = null;
+    save("delete_note", doc.id, note.id);
+  } else if (button.classList.contains("swatch")) {
+    note.color = button.dataset.color;
+    preference("color", note.color);
+    saveNote(doc, note);
+  } else if (button.classList.contains("add-body")) {
+    note.annotate = true;
+    selectedNote = note.id;
+    saveNote(doc, note);
+    updateNotes();
+    $("noteList").querySelector('[data-note="' + note.id + '"] textarea')?.focus();
+    return;
+  } else {
+    selectedNote = note.id;
+    const sheet = doc.sheets[number - 1];
+    const scroll = $("scroll");
+    const visual = sheet.firstElementChild.getBoundingClientRect();
+    const markerY = note.rects[0]?.[1] || 0;
+    ignoreScrollUntil = performance.now() + 160;
+    scroll.scrollTop += visual.top + markerY * visual.height - scroll.getBoundingClientRect().top - 80;
+  }
+  drawMarks(doc, doc.sheets[number - 1]);
+  updateNotes();
+});
+
+$("pages").addEventListener("click", event => {
+  const section = event.target.closest(".deck-section");
+  if (!section) return;
+  const doc = chunks.get(section);
+  const sheet = event.target.closest(".sheet");
+  const mark = event.target.closest(".mark");
+  if (mark) {
+    activate(doc, Number(sheet.dataset.page));
+    const note = doc.notes.find(item => item.id === mark.dataset.mark);
+    if (note) {
+      selectedNote = note.id;
+      placeNotes(sheet, note.rects);
+      showNotes(true);
+      drawMarks(doc, sheet);
+      $("noteList").querySelector(".selected")?.scrollIntoView({block:"nearest"});
+    }
+  } else if (event.target.closest(".retry-deck")) {
+    doc.error = null;
+    drawPending(doc);
+    void openDeck(doc);
+  } else if (event.target.closest(".retry-page")) {
+    sheet.failed = false;
+    void loadPage(doc, sheet);
+  } else if (settings.pageLayout === "dual" && sheet?.dataset.page && event.button === 0) {
+    activate(doc, Number(sheet.dataset.page));
+  }
+});
+
+function noteLocation({doc, note}) {
+  return nice(doc.title) + " · Page " + note.page;
+}
+
+function diagramThumbnail(image) {
+  return validDiagramImage(image)
+    ? '<button class="diagram-thumbnail" type="button" data-expand-diagram aria-label="Zoom captured diagram">' +
+      '<img loading="lazy" alt="Captured diagram" src="' + image + '"></button>' : "";
+}
+
+function noteDetailBody(note) {
+  return (note.quote ? '<blockquote>' + html(note.quote) + '</blockquote>' : "") + diagramThumbnail(note.image) +
+    (note.body ? '<p class="all-notes-body">' + html(note.body) + '</p>' : "");
+}
+
+$("openNotesTab").onclick = () => {
+  if (!collection) return;
+  let tab = collectionTabs.find(item => item.notesCollection === collection);
+  if (!tab) {
+    tab = {notesCollection:collection, sourceTab:activeTab};
+    collectionTabs.push(tab);
+  }
+  void switchCollectionTab(tab);
+};
+
+let compilationRequest = 0;
+let compilationPages;
+async function renderNoteCompilation(tab) {
+  const sourceCollection = tab.notesCollection;
+  const content = $("noteTabContent");
+  const request = ++compilationRequest;
+  compilationPages?.disconnect();
+  content.innerHTML = '<p role="status">Loading notes…</p>';
+  content.scrollTop = 0;
+  try {
+    await writes;
+    const notes = await call("collection_notes", sourceCollection.docs.map(doc => doc.id));
+    if (request !== compilationRequest || $("noteTabView").hidden) return;
+    const pages = [];
+    const sections = sourceCollection.docs.map(doc => {
+      const grouped = new Map();
+      for (const note of notes[doc.id] || []) {
+        if (!grouped.has(note.page)) grouped.set(note.page, []);
+        grouped.get(note.page).push(note);
+      }
+      if (!grouped.size) return "";
+      const rows = [...grouped].map(([number, entries]) => {
+        const index = pages.push({doc, number, entries}) - 1;
+        const cards = entries.map((note, noteIndex) =>
+          '<article class="note-card" data-compilation-note="' + noteIndex + '">' +
+          '<strong>' + noteKind(note) + '</strong>' +
+          (noteDetailBody(note) || '<p>No text in this note.</p>') + '</article>').join("");
+        return '<div class="note-split" data-compilation-page="' + index + '">' +
+          '<section class="note-source" aria-label="Source slide"><div class="compilation-source-view">' +
+          '<header><h4>Slide ' + html(number) + '</h4>' +
+          '<button class="button small" type="button" data-open-source>Open slide</button></header>' +
+          '<div class="compilation-slide"></div></div></section>' +
+          '<section class="note-detail" aria-label="Notes for page ' + html(number) + '">' + cards + '</section></div>';
+      }).join("");
+      return '<section class="compilation-deck"><h3>' + html(nice(doc.title)) + '</h3>' + rows + '</section>';
+    }).join("");
+    content.innerHTML = sections || '<p role="status">No notes, highlights, or diagrams in this collection yet.</p>';
+    compilationPages = new IntersectionObserver((entries, observer) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        observer.unobserve(entry.target);
+        const row = entry.target.closest("[data-compilation-page]");
+        const {doc, number} = pages[Number(row.dataset.compilationPage)];
+        void loadCompilationSlide(entry.target, doc, number);
+      }
+    }, {root:content, rootMargin:"250px"});
+    content.querySelectorAll(".compilation-slide").forEach(slide => compilationPages.observe(slide));
+    content.onclick = event => {
+      const row = event.target.closest("[data-compilation-page]");
+      if (!row || activeTab !== tab) return;
+      const page = pages[Number(row.dataset.compilationPage)];
+      if (event.target.closest("[data-open-source]")) {
+        void openCompilationSource(tab.sourceTab, page);
+      } else if (event.target.closest("[data-expand-diagram]")) {
+        const card = event.target.closest("[data-compilation-note]");
+        if (card) showDiagram(page.entries[Number(card.dataset.compilationNote)].image);
+      }
+    };
+  } catch (error) {
+    if (request === compilationRequest) content.textContent = "Couldn’t load notes. " + error.message;
+  }
+}
+
+async function openCompilationSource(sourceTab, {doc, number}) {
+  if (!collectionTabs.includes(sourceTab)) collectionTabs.push(sourceTab);
+  await switchCollectionTab(sourceTab);
+  if (activeTab === sourceTab && !$("reader").hidden) await openDeck(doc, number, true);
+}
+
+async function loadCompilationSlide(slot, doc, number) {
+  slot.textContent = "Loading page…";
+  try {
+    const page = await call("page", doc.id, number, 1750);
+    if (!slot.isConnected) return;
+    const image = document.createElement("img");
+    image.alt = noteLocation({doc, note:{page:number}});
+    image.src = page.image;
+    slot.replaceChildren(image);
+  } catch (error) {
+    slot.textContent = "Couldn’t load the source page. " + error.message;
+  }
+}
+
+function noteKind(note) {
+  return note.image ? "Diagram capture" : note.annotate || note.body ? "Note" : "Highlight";
+}
+
+let diagramZoom = 1;
+function sizeDiagram() {
+  const canvas = $("diagramCanvas");
+  const image = $("diagramImage");
+  if (!image.naturalWidth) return;
+  const fit = Math.min(canvas.clientWidth / image.naturalWidth, canvas.clientHeight / image.naturalHeight, 1);
+  image.style.width = Math.floor(image.naturalWidth * fit * diagramZoom) + "px";
+  $("diagramZoomOut").disabled = diagramZoom <= 0.5;
+  $("diagramZoomIn").disabled = diagramZoom >= 8;
+}
+
+function showDiagram(image) {
+  if (!validDiagramImage(image)) return;
+  diagramZoom = 1;
+  $("diagramImage").src = image;
+  $("diagramViewer").showModal();
+  $("diagramCanvas").scrollTo(0, 0);
+  sizeDiagram();
+}
+
+$("diagramImage").onload = sizeDiagram;
+new ResizeObserver(sizeDiagram).observe($("diagramCanvas"));
+$("diagramZoomIn").onclick = () => { diagramZoom = Math.min(8, diagramZoom * 1.5); sizeDiagram(); };
+$("diagramZoomOut").onclick = () => { diagramZoom = Math.max(0.5, diagramZoom / 1.5); sizeDiagram(); };
+$("diagramFit").onclick = () => { diagramZoom = 1; sizeDiagram(); };
+$("diagramFullscreen").onclick = async () => {
+  const frame = $("diagramViewerFrame");
+  if (document.fullscreenElement === frame) {
+    await document.exitFullscreen();
+  } else if ($("diagramViewer").classList.contains("diagram-full-window")) {
+    $("diagramViewer").classList.remove("diagram-full-window");
+  } else {
+    try {
+      await frame.requestFullscreen();
+    } catch {
+      $("diagramViewer").classList.add("diagram-full-window");
+    }
+  }
+  $("diagramFullscreen").textContent = document.fullscreenElement === frame ||
+    $("diagramViewer").classList.contains("diagram-full-window") ? "Exit fullscreen" : "Fullscreen";
+};
+document.addEventListener("fullscreenchange", () => {
+  if (!$("diagramViewer").classList.contains("diagram-full-window")) {
+    $("diagramFullscreen").textContent = document.fullscreenElement === $("diagramViewerFrame") ? "Exit fullscreen" : "Fullscreen";
+  }
+});
+$("closeDiagramViewer").onclick = () => $("diagramViewer").close();
+$("diagramViewer").addEventListener("close", () => {
+  if (document.fullscreenElement === $("diagramViewerFrame")) void document.exitFullscreen();
+  $("diagramViewer").classList.remove("diagram-full-window");
+  $("diagramFullscreen").textContent = "Fullscreen";
+});
+
+let allNotesRequest = 0;
+let allNotesRows = [];
+
+async function openAllNotes() {
+  if (!collection) return;
+  const {docs, title} = collection;
+  const dialog = $("allNotesDialog");
+  const content = $("allNotesContent");
+  const request = ++allNotesRequest;
+  $("allNotesCollection").textContent = nice(title);
+  content.innerHTML = '<p role="status">Loading notes…</p>';
+  content.setAttribute("aria-busy", "true");
+  dialog.showModal();
+  content.scrollTop = 0;
+  try {
+    await writes;
+    const notes = await call("collection_notes", docs.map(doc => doc.id));
+    if (!dialog.open || request !== allNotesRequest) return;
+    allNotesRows = [];
+    const sections = docs.map(doc => {
+      const cards = (notes[doc.id] || []).map(note => {
+        const title = noteKind(note);
+        const index = allNotesRows.push({doc, note}) - 1;
+        return '<article class="note-card" data-note-row="' + index + '"><header><strong>' + title +
+          '</strong><button type="button" class="button small" data-source-page>Page ' + html(note.page) + '</button></header>' +
+          noteDetailBody(note) + '</article>';
+      }).join("");
+      return cards ? '<section><h3>' + html(nice(doc.title)) + '</h3><div class="all-notes-grid">' +
+        cards + '</div></section>' : "";
+    }).join("");
+    content.innerHTML = sections || '<p role="status">No notes, highlights, or diagrams in this collection yet.</p>';
+  } catch (error) {
+    if (dialog.open && request === allNotesRequest) {
+      content.innerHTML = '<p role="alert">Couldn’t load notes. ' + html(error.message) + '</p>';
+    }
+  } finally {
+    if (request === allNotesRequest) content.setAttribute("aria-busy", "false");
+  }
+}
+
+$("allNotes").onclick = $("allNotesFromMargin").onclick = openAllNotes;
+$("allNotesContent").addEventListener("click", event => {
+  const card = event.target.closest("[data-note-row]");
+  const button = event.target.closest("button");
+  if (!card || !button) return;
+  const target = allNotesRows[Number(card.dataset.noteRow)];
+  if (!target) return;
+  if (button.matches("[data-expand-diagram]")) showDiagram(target.note.image);
+  else if (button.matches("[data-source-page]")) {
+    $("allNotesDialog").close();
+    void openDeck(target.doc, target.note.page, true);
+  }
+});
+
+async function exportNotes() {
+  if (!collection) return;
+  const blocks = ["# " + nice(collection.title)];
+  for (const doc of collection.docs) {
+    if (!doc.notes?.length) continue;
+    blocks.push("## " + nice(doc.title));
+    for (const note of [...doc.notes].sort((a,b) => a.page-b.page)) {
+      const quote = note.quote ? "\n\n> " + note.quote.replace(/\n/g,"\n> ") : "";
+      const diagram = validDiagramImage(note.image) ? "\n\n![Captured diagram](" + note.image + ")" : "";
+      blocks.push("### Page " + note.page + quote + diagram + (note.body ? "\n\n" + note.body : ""));
+    }
+  }
+  if (blocks.length === 1) {
+    tell("There are no notes or highlights to export yet.");
+    return;
+  }
+  try {
+    if (await call("export", nice(collection.title), blocks.join("\n\n") + "\n")) tell("Study notes exported");
+  } catch (error) {
+    tell("Couldn’t export notes. " + error.message);
+  }
+}
+
+function buttonIcon(id, name) { $(id).innerHTML = icon(name); }
+Object.entries({sidebarButton:"index", newWindow:"new", previous:"left", next:"right", markRead:"check",
+  zoomOut:"minus", zoomIn:"plus", paper:"contrast", notesButton:"note", moveNotes:"swap",
+  settingsButton:"settings", bookmarkPage:"bookmark", findButton:"search", findPrevious:"left", findNext:"right", findClose:"close", hideUiButton:"hideUi",
+  fullscreenButton:"fullscreen", addCollectionTab:"plus", focusExit:"close",
+  collapseHeader:"collapse", expandHeader:"expand", compactSidebarButton:"index", windowMinimize:"minus",
+  windowMaximize:"maximize", windowClose:"close", spotifyArtworkIcon:"music", spotifyLargeArtworkIcon:"music", spotifyIdle:"music",
+  spotifyPanelPrevious:"previousTrack", spotifyPanelNext:"nextTrack", spotifyPanelToggle:"play",
+  spotifyPrevious:"previousTrack", spotifyNext:"nextTrack",
+  spotifyToggle:"play", focusMusicPrevious:"previousTrack", focusMusicNext:"nextTrack",
+  focusMusicToggle:"play"}).forEach(([id,name]) => buttonIcon(id,name));
+
+let spotifyTimer, spotifyRequest, spotifyArtworkSource;
+let spotifyReady = false;
+let spotifyConnected = false;
+let spotifyTimeline, spotifyTimelineTimer;
+let spotifyPanelMotion;
+let spotifySeekPreview = null;
+let spotifySeekWrites = Promise.resolve(), spotifySeekRevision = 0;
+let spotifyLastVolume = 50;
+let spotifyVolumeTimer, spotifyVolumePending, spotifyVolumeInFlight = false;
+let spotifyVolumeRevision = 0, spotifyConfirmedVolume = null, spotifyVolumeSettlesAt = 0;
+
+function showSpotifyPlayback(state, updateVolume) {
+  const playing = Boolean(state.playing);
+  spotifyConnected = Boolean(state.connected);
+  updateFocusMusic();
+  const toggleLabel = playing ? "Pause" : "Play";
+  for (const id of ["spotifyToggle", "spotifyPanelToggle", "focusMusicToggle"]) {
+    const button = $(id);
+    button.disabled = !state.canToggle;
+    if (button.title !== toggleLabel) {
+      buttonIcon(id, playing ? "pause" : "play");
+      button.title = toggleLabel;
+      button.setAttribute("aria-label", toggleLabel);
+    }
+  }
+  $("focusMusicPrevious").disabled = !state.canPrevious;
+  $("focusMusicNext").disabled = !state.canNext;
+  $("spotifyPanelPrevious").disabled = !state.canPrevious;
+  $("spotifyPanelNext").disabled = !state.canNext;
+  const player = $("spotifyPlayer");
+  const idle = $("spotifyIdle");
+  const moveFocus = spotifyConnected ? $("spotifyWidget").contains(document.activeElement) && player.hidden :
+    player.contains(document.activeElement) && !player.hidden;
+  player.hidden = !spotifyConnected;
+  idle.hidden = spotifyConnected;
+  setStudyText("spotifyIdleMessage", state.message || "Music is closed or has no active playback session.");
+  if (spotifyConnected) closeSpotifyStatus();
+  else closeSpotifyPlayback();
+  if (moveFocus) (spotifyConnected ? $("spotifyDetails") : idle).focus({preventScroll:true});
+
+  const title = state.title || "Music";
+  const artist = state.artist || "";
+  setStudyText("spotifyTrack", title);
+  setStudyText("spotifyArtist", artist);
+  setStudyText("spotifyPanelTitle", title);
+  setStudyText("spotifyPanelArtist", artist);
+  $("spotifyDetails").title = [title, artist, "Playback settings"].filter(Boolean).join(" · ");
+
+  const source = state.artwork || "";
+  if (source !== spotifyArtworkSource) {
+    spotifyArtworkSource = source;
+    for (const id of ["spotifyArtwork", "spotifyLargeArtwork"]) {
+      const artwork = $(id);
+      artwork.hidden = true;
+      if (source) artwork.src = source;
+      else artwork.removeAttribute("src");
+    }
+  }
+  spotifyTimeline = {position:state.position, duration:state.duration, canSeek:state.canSeek,
+    playing, sampled:performance.now()};
+  setStudyText("spotifySeekMessage", state.seekMessage || "");
+  $("spotifyPlaybackPanel").dataset.playing = String(playing);
+  updateSpotifyTimeline();
+
+  $("spotifyPrevious").disabled = !state.canPrevious;
+  $("spotifyNext").disabled = !state.canNext;
+  if (updateVolume) {
+    spotifyConfirmedVolume = Number.isFinite(state.volume) ? state.volume : null;
+    renderSpotifyVolume(spotifyConfirmedVolume);
+    setStudyText("spotifyVolumeMessage", state.volumeMessage ||
+      (spotifyConfirmedVolume === null && state.connected ? "Volume is unavailable for this playback session." : ""));
+  }
+}
+
+function spotifyTime(seconds) {
+  if (!Number.isFinite(seconds)) return "—";
+  const whole = Math.floor(seconds);
+  return Math.floor(whole / 60) + ":" + String(whole % 60).padStart(2, "0");
+}
+
+function updateSpotifyTimeline() {
+  if ($("spotifyPlaybackPanel").hidden || !spotifyTimeline || document.hidden) return;
+  const {position, duration, playing, sampled, canSeek} = spotifyTimeline;
+  const known = Number.isFinite(position) && Number.isFinite(duration) && duration > 0;
+  const elapsed = known ? (spotifySeekPreview === null ?
+    between(position + (playing ? (performance.now() - sampled) / 1000 : 0), 0, duration) :
+    spotifySeekPreview * duration) : null;
+  const seek = $("spotifySeek");
+  const percent = known ? elapsed / duration : 0;
+  $("spotifyEcgFill").setAttribute("width", (percent * 300).toFixed(2));
+  $("spotifyPlayhead").hidden = !known;
+  $("spotifySongProgress").style.setProperty("--spotify-position", (percent * 100).toFixed(2) + "%");
+  seek.disabled = !known || !canSeek;
+  if (spotifySeekPreview === null) seek.value = Math.round(percent * 1000);
+  if (known) seek.setAttribute("aria-valuetext", spotifyTime(elapsed) + " of " + spotifyTime(duration));
+  else seek.removeAttribute("aria-valuetext");
+  setStudyText("spotifyElapsed", spotifyTime(elapsed));
+  setStudyText("spotifyDuration", spotifyTime(duration));
+}
+
+function setSpotifySeekPreview(value) {
+  spotifySeekPreview = value;
+  $("spotifyPlaybackPanel").dataset.scrubbing = String(value !== null);
+  updateSpotifyTimeline();
+}
+
+function seekSpotify(fraction) {
+  if ($("spotifySeek").disabled || !spotifyTimeline?.canSeek) return;
+  const position = fraction * spotifyTimeline.duration;
+  const revision = ++spotifySeekRevision;
+  spotifyTimeline = {...spotifyTimeline, position, sampled:performance.now()};
+  setSpotifySeekPreview(null);
+  spotifySeekWrites = spotifySeekWrites.then(() => {
+    if (revision === spotifySeekRevision) return refreshSpotify("seek", position);
+  });
+}
+
+async function refreshSpotify(action = "status", level) {
+  if (!spotifyReady || document.hidden) return;
+  clearTimeout(spotifyTimer);
+  const request = spotifyRequest = {};
+  const volumeRevision = spotifyVolumeRevision;
+  const canReadVolume = !spotifyVolumePending && performance.now() >= spotifyVolumeSettlesAt;
+  let state;
+  try {
+    state = await call("spotify", action, ...(level === undefined ? [] : [level]));
+  } catch {
+    state = {message:"Couldn’t connect to Music."};
+  }
+  if (spotifyRequest !== request) return;
+  showSpotifyPlayback(state, canReadVolume && volumeRevision === spotifyVolumeRevision);
+  if (action === "toggle" && !state.connected) tell($("spotifyIdleMessage").textContent);
+  spotifyTimer = setTimeout(() => { void refreshSpotify(); }, state.connected ? 4000 : 15000);
+}
+
+function syncSpotifyVisibility() {
+  spotifyRequest = null;
+  clearTimeout(spotifyTimer);
+  if (spotifyReady && !document.hidden) void refreshSpotify();
+}
+
+function updateFocusMusic() {
+  $("focusMusic").hidden = !controlsHidden || !spotifyConnected;
+}
+
+function closeSpotifyStatus(restoreFocus = false) {
+  if ($("spotifyIdlePanel").hidden) return;
+  $("spotifyIdlePanel").hidden = true;
+  $("spotifyIdle").setAttribute("aria-expanded", false);
+  if (restoreFocus) $("spotifyIdle").focus({preventScroll:true});
+}
+
+function closeSpotifyPlayback(restoreFocus = false) {
+  const panel = $("spotifyPlaybackPanel");
+  if (panel.hidden || panel.dataset.closing) return;
+  const focusedInside = panel.contains(document.activeElement);
+  clearInterval(spotifyTimelineTimer);
+  setSpotifySeekPreview(null);
+  $("spotifyDetails").setAttribute("aria-expanded", false);
+  if (restoreFocus || focusedInside) ($("spotifyPlayer").hidden ? $("spotifyIdle") : $("spotifyDetails")).focus({preventScroll:true});
+  animateSpotifyPanel(false);
+}
+
+function animateSpotifyPanel(open) {
+  const panel = $("spotifyPlaybackPanel");
+  const motion = Boolean(panel.animate && window.matchMedia?.("(prefers-reduced-motion: no-preference)")?.matches);
+  const previous = motion && spotifyPanelMotion ? window.getComputedStyle(panel) : null;
+  const resting = {opacity:1, transform:"translateY(0)", clipPath:"inset(0px 0px 0px 0px round 17px)"};
+  const anchor = $("spotifyWidget").getBoundingClientRect?.();
+  const left = Math.max(0, (anchor?.left ?? panel.offsetLeft) - panel.offsetLeft);
+  const right = Math.max(0, panel.offsetLeft + panel.offsetWidth - (anchor?.right ?? 0));
+  const height = (anchor?.bottom - anchor?.top) || 35;
+  const bottom = Math.max(0, panel.offsetHeight - height);
+  const tucked = {opacity:0, transform:"translateY(" + (-height - 7) + "px)",
+    clipPath:"inset(0px " + right + "px " + bottom + "px " + left + "px round 10px)"};
+  const start = previous
+    ? {opacity:Number(previous.opacity), transform:previous.transform, clipPath:previous.clipPath}
+    : open ? tucked : resting;
+  spotifyPanelMotion?.cancel();
+  spotifyPanelMotion = undefined;
+  panel.inert = !open;
+  delete panel.dataset.entering;
+  delete panel.dataset.closing;
+  if (!motion) {
+    panel.hidden = !open;
+    return;
+  }
+  panel.dataset[open ? "entering" : "closing"] = "true";
+  const frames = [start, open ? resting : tucked];
+  if (open && !previous) frames.splice(1, 0, {offset:.26, opacity:1});
+  const animation = spotifyPanelMotion = panel.animate(frames,
+    {duration:open ? 430 : 220, easing:open ? "cubic-bezier(.2,.75,.22,1)" : "cubic-bezier(.4,0,.7,1)"});
+  animation.finished.then(() => {
+    if (spotifyPanelMotion !== animation) return;
+    spotifyPanelMotion = undefined;
+    panel.hidden = !open;
+    delete panel.dataset.entering;
+    delete panel.dataset.closing;
+  }, () => {});
+}
+
+function positionSpotifyPlayback() {
+  const panel = $("spotifyPlaybackPanel");
+  const anchor = $("spotifyWidget").getBoundingClientRect?.();
+  if (panel.hidden || !anchor) return;
+  const left = between((anchor.left + anchor.right - panel.offsetWidth) / 2,
+    10, Math.max(10, window.innerWidth - panel.offsetWidth - 10));
+  panel.style.setProperty("--spotify-panel-left", left + "px");
+  panel.style.setProperty("--spotify-panel-top", anchor.bottom + 7 + "px");
+  panel.style.setProperty("--spotify-panel-origin", ((anchor.left + anchor.right) / 2 - left) + "px");
+}
+
+function renderSpotifyVolume(level) {
+  const slider = $("spotifyVolume");
+  const mute = $("spotifyMute");
+  slider.disabled = mute.disabled = level === null;
+  if (level !== null) slider.value = level;
+  setStudyText("spotifyVolumeLabel", level === null ? "—" : level + "%");
+  const label = level === 0 ? "Unmute" : "Mute";
+  if (mute.title !== label || !mute.innerHTML) {
+    buttonIcon("spotifyMute", level === 0 ? "volumeMuted" : "volume");
+    mute.title = label;
+    mute.setAttribute("aria-label", label);
+  }
+  if (level) spotifyLastVolume = level;
+}
+
+function changeSpotifyVolume(level, immediate = true) {
+  if (!spotifyVolumePending && level === spotifyConfirmedVolume) return;
+  if (level !== spotifyVolumePending?.level) {
+    spotifyVolumePending = {level};
+    spotifyVolumeRevision++;
+  }
+  renderSpotifyVolume(level);
+  setStudyText("spotifyVolumeMessage", "");
+  clearTimeout(spotifyVolumeTimer);
+  if (immediate) void flushSpotifyVolume();
+  else spotifyVolumeTimer = setTimeout(() => { void flushSpotifyVolume(); }, 100);
+}
+
+async function flushSpotifyVolume() {
+  if (spotifyVolumeInFlight) return;
+  spotifyVolumeInFlight = true;
+  while (spotifyVolumePending) {
+    const command = spotifyVolumePending;
+    let error = "";
+    try {
+      const state = await call("spotify", "volume", command.level);
+      error = state.volumeMessage || (!state.connected ? state.message || "Music couldn’t change the volume." : "");
+    } catch {
+      error = "Music couldn’t change the volume.";
+    }
+    if (!error) {
+      spotifyConfirmedVolume = command.level;
+      spotifyVolumeSettlesAt = performance.now() + 1500;
+    }
+    if (spotifyVolumePending === command) {
+      spotifyVolumePending = null;
+      if (error) {
+        renderSpotifyVolume(spotifyConfirmedVolume);
+        setStudyText("spotifyVolumeMessage", error);
+      }
+    }
+  }
+  spotifyVolumeInFlight = false;
+}
+
+$("spotifyDetails").onclick = () => {
+  const panel = $("spotifyPlaybackPanel");
+  if (!panel.hidden && !panel.dataset.closing) {
+    closeSpotifyPlayback();
+    return;
+  }
+  panel.hidden = false;
+  $("spotifyDetails").setAttribute("aria-expanded", true);
+  positionSpotifyPlayback();
+  animateSpotifyPanel(true);
+  updateSpotifyTimeline();
+  spotifyTimelineTimer = setInterval(updateSpotifyTimeline, 150);
+  void refreshSpotify();
+};
+window.addEventListener?.("resize", positionSpotifyPlayback);
+$("spotifySeek").oninput = event => setSpotifySeekPreview(Number(event.target.value) / 1000);
+$("spotifySeek").onchange = event => seekSpotify(Number(event.target.value) / 1000);
+$("spotifySeek").onpointercancel = () => setSpotifySeekPreview(null);
+$("spotifySeek").onblur = () => setSpotifySeekPreview(null);
+$("spotifySeek").onkeydown = event => {
+  const direction = {"ArrowLeft":-1, "ArrowDown":-1, "ArrowRight":1, "ArrowUp":1}[event.key];
+  if (!direction || !spotifyTimeline?.duration) return;
+  event.preventDefault();
+  const fraction = Number(event.target.value) / 1000 + direction * 5 / spotifyTimeline.duration;
+  seekSpotify(between(fraction, 0, 1));
+  event.stopPropagation();
+};
+$("spotifyVolume").oninput = event => changeSpotifyVolume(Number(event.target.value), false);
+$("spotifyVolume").onchange = event => changeSpotifyVolume(Number(event.target.value));
+$("spotifyMute").onclick = () => changeSpotifyVolume(Number($("spotifyVolume").value) ? 0 : spotifyLastVolume);
+
+$("spotifyIdle").onclick = () => {
+  if (!$("spotifyIdlePanel").hidden) {
+    closeSpotifyStatus();
+    return;
+  }
+  $("spotifyIdlePanel").hidden = false;
+  $("spotifyIdle").setAttribute("aria-expanded", true);
+  void refreshSpotify();
+};
+document.addEventListener("click", event => {
+  if (!$("spotifyWidget").contains(event.target)) {
+    closeSpotifyStatus();
+    closeSpotifyPlayback();
+  }
+});
+for (const id of ["spotifyArtwork", "spotifyLargeArtwork"]) {
+  $(id).onload = () => { $(id).hidden = !spotifyArtworkSource; };
+  $(id).onerror = () => { $(id).hidden = true; };
+}
+for (const [id, action] of [["spotifyToggle", "toggle"], ["spotifyPrevious", "previous"],
+  ["spotifyNext", "next"], ["focusMusicToggle", "toggle"], ["focusMusicPrevious", "previous"], ["focusMusicNext", "next"],
+  ["spotifyPanelToggle", "toggle"], ["spotifyPanelPrevious", "previous"], ["spotifyPanelNext", "next"]]) {
+  $(id).onclick = () => { void refreshSpotify(action); };
+}
+
+async function setupWindowControls() {
+  if (!localWindow) return;
+  try {
+    $("windowControls").hidden = !await call("enableWindowControls");
+  } catch {
+    $("windowControls").hidden = true;
+  } finally {
+    document.title = "Margin — Study reader";
+  }
+}
+
+async function windowAction(action) {
+  try {
+    if (action === "close") {
+      clock();
+      flushTime(true);
+      await writes;
+    }
+    await call("windowAction", action);
+  } catch (error) {
+    tell(error.message);
+  }
+}
+
+for (const [id, action] of [["windowMinimize", "minimize"], ["windowMaximize", "maximize"], ["windowClose", "close"]]) {
+  $(id).onclick = () => { void windowAction(action); };
+}
+$("appHeader").addEventListener("pointerdown", event => {
+  if (!$("windowControls").hidden && event.button === 0 && !event.target.closest("button,#spotifyWidget")) {
+    void windowAction("move");
+  }
+});
+$("collapseHeader").onclick = () => setHeaderCollapsed(true);
+$("expandHeader").onclick = () => setHeaderCollapsed(false);
+$("focusExit").onclick = () => setControlsHidden(false);
+$("openFolder").insertAdjacentHTML("afterbegin",icon("folder"));
+$("openFile").insertAdjacentHTML("afterbegin",icon("file"));
+updateStudyPauseButton();
+buttonIcon("addPageNote", "plus");
+buttonIcon("captureDiagram", "camera");
+$("exportNotes").insertAdjacentHTML("afterbegin",icon("export"));
+
+$("openFolder").onclick = () => pick("folder");
+$("openFile").onclick = () => pick("file");
+$("addCollectionTab").onclick = () => {
+  if ($("home").hidden) showHome();
+  $("openFolder").focus({preventScroll:true});
+};
+$("collectionTabs").onclick = event => {
+  const close = event.target.closest("[data-close-tab]");
+  if (close) {
+    closeCollectionTab(Number(close.dataset.closeTab));
+    return;
+  }
+  const rename = event.target.closest("[data-rename-tab]");
+  if (rename) {
+    openTabRename(collectionTabs[Number(rename.dataset.renameTab)]);
+    return;
+  }
+  const select = event.target.closest("[data-switch-tab]");
+  if (select) void switchCollectionTab(collectionTabs[Number(select.dataset.switchTab)]);
+};
+$("renameTabForm").onsubmit = event => {
+  event.preventDefault();
+  void renameTab($("renameTabName").value.trim());
+};
+$("renameTabReset").onclick = () => { void renameTab(""); };
+$("renameTabCancel").onclick = () => $("renameTabDialog").close();
+$("homeButton").onclick = () => {
+  if (!$("home").hidden && activeTab) void switchCollectionTab(activeTab);
+  else showHome();
+};
+$("recentList").onclick = event => {
+  const button = event.target.closest("[data-recent]");
+  if (button) {
+    const item = recent[button.dataset.recent];
+    if (item) void openCollection(item.path,item.kind);
+  }
+};
+$("theme").onclick = () => {
+  switchThemeMode((requestedMode ?? settings.theme) === "dark" ? "light" : "dark");
+};
+$("settingsButton").onclick = () => {
+  $("themePicker").open = false;
+  $("pageLayout").value = settings.pageLayout;
+  $("cumulativeProgress").checked = settings.progressMode === "cumulative";
+  $("readProgress").checked = settings.progressMode === "read";
+  $("settingsDialog").showModal();
+};
+$("pageLayout").onchange = event => {
+  preference("pageLayout", event.target.value === "dual" ? "dual" : "single");
+  applyPageLayout();
+  updateHeader();
+};
+function applyPageLayout() {
+  anchorLayout(() => $("pages").classList.toggle("dual-pages", settings.pageLayout === "dual"));
+}
+$("themeOptions").onclick = event => {
+  const choice = event.target.closest("[data-theme-choice]");
+  if (!choice || !Object.hasOwn(themes, choice.dataset.themeChoice)) return;
+  preference("colorTheme", choice.dataset.themeChoice);
+  appearance();
+  $("themePicker").open = false;
+  $("themeSummary").focus();
+};
+$("themeModeSelect").onchange = event => {
+  switchThemeMode(event.target.value);
+};
+$("settingsDone").onclick = () => $("settingsDialog").close();
+$("openHotkeys").onclick = () => {
+  editingHotkey = null;
+  drawHotkeys();
+  $("hotkeysStatus").textContent = "";
+  $("hotkeysDialog").showModal();
+};
+$("closeHotkeys").onclick = () => $("hotkeysDialog").close();
+$("resetHotkeys").onclick = () => {
+  editingHotkey = null;
+  preference("hotkeys", {});
+  drawHotkeys();
+  $("hotkeysStatus").textContent = "Default shortcuts restored.";
+};
+$("hideUiButton").onclick = () => setControlsHidden(true);
+$("fullscreenButton").onclick = () => { void toggleFullscreen(); };
+document.addEventListener("fullscreenchange", updateFullscreenButton);
+for (const id of ["cumulativeProgress", "readProgress"]) {
+  $(id).onchange = event => {
+    if (!event.target.checked) return;
+    preference("progressMode", event.target.value);
+    drawIndex();
+    updateProgress();
+  };
+}
+$("paper").onclick = () => {
+  const next = !$("pages").classList.contains("dark-paper");
+  preference("paper", next === (settings.theme === "dark") ? null : next);
+  appearance();
+};
+function updateDeckIndex() {
+  $("sidebar").hidden = !settings.sidebar;
+  $("sidebarButton").setAttribute("aria-expanded", settings.sidebar);
+  $("compactSidebarButton").setAttribute("aria-expanded", settings.sidebar);
+}
+function toggleDeckIndex() {
+  preference("sidebar", $("sidebar").hidden);
+  updateDeckIndex();
+}
+$("sidebarButton").onclick = $("compactSidebarButton").onclick = toggleDeckIndex;
+$("showDecks").onclick = () => showSidebarView("decks");
+$("showBookmarks").onclick = () => showSidebarView("bookmarks");
+for (const id of ["deckList", "bookmarkList"]) {
+  $(id).onclick = event => {
+    const remove = event.target.closest("[data-remove-page]");
+    if (remove) {
+      const doc = collection.docs[Number(remove.dataset.removeDeck)];
+      remove.disabled = true;
+      void persistBookmark(doc, Number(remove.dataset.removePage), null).catch(() => { remove.disabled = false; });
+      return;
+    }
+    const button = event.target.closest("[data-deck]");
+    if (button) void openDeck(collection.docs[button.dataset.deck],
+      Number(button.dataset.bookmarkPage) || undefined, true);
+  };
+}
+$("newWindow").onclick = () => {
+  if (current) call("newWindow", {path:current.doc.path, kind:"file", page:current.number,
+    scope:collection.scope}).catch(error => tell(error.message));
+};
+$("resumeContinue").onclick = () => $("resumeDialog").close("continue");
+$("resumeReset").onclick = () => $("resumeDialog").close("reset");
+$("bookmarkPage").onclick = openBookmark;
+$("bookmarkCancel").onclick = () => $("bookmarkDialog").close();
+$("bookmarkRemove").onclick = () => { void saveBookmark(null); };
+$("bookmarkForm").onsubmit = event => {
+  event.preventDefault();
+  void saveBookmark($("bookmarkName").value.trim(), $("bookmarkDescription").value.trim());
+};
+$("previous").onclick = () => navigate(-1);
+$("next").onclick = () => navigate(1);
+$("readingBack").onclick = goBackInReading;
+$("markRead").onclick = () => setDone(!pageState(current.doc,current.number)[1], true);
+$("pageInput").addEventListener("focus", event => event.target.select());
+$("pageInput").addEventListener("change", async event => {
+  const input = event.target;
+  if (/^[0-9]+$/.test(input.value)) await jumpToOverallPage(Number(input.value));
+  if (document.activeElement !== input) input.value = overallPageNumbers().page ?? "";
+});
+$("pageInput").addEventListener("keydown", event => {
+  if (event.key === "Enter") event.target.blur();
+});
+function changeZoom(value, point) {
+  const next = Math.abs(value - 1) < 1e-9 ? 1 : between(value, .55, 2);
+  if (next === zoom) return;
+  const sheet = point && document.elementFromPoint(point.x, point.y)?.closest(".sheet-face");
+  const before = sheet?.getBoundingClientRect();
+  zoom = next;
+  resizePages();
+  if (before?.width && before.height) {
+    const after = sheet.getBoundingClientRect();
+    const scroll = $("scroll");
+    scroll.scrollLeft += after.left + (point.x - before.left) * after.width / before.width - point.x;
+    scroll.scrollTop += after.top + (point.y - before.top) * after.height / before.height - point.y;
+    ignoreScrollUntil = performance.now() + 100;
+  }
+  updateHeader();
+}
+
+let pinchFrame = 0, pinchScale = 1, pinchPoint, pinchGeneration;
+function queuePinch(factor, x, y) {
+  if ($("reader").hidden || !current || document.querySelector?.("dialog[open]") || !Number.isFinite(factor) || factor <= 0) return;
+  const bounds = $("scroll").getBoundingClientRect();
+  if (Number.isFinite(x) && Number.isFinite(y)) {
+    if (x < bounds.left || x > bounds.right || y < bounds.top || y > bounds.bottom) return;
+    pinchPoint = {x,y};
+  } else {
+    pinchPoint = null;
+  }
+  if (!pinchFrame || pinchGeneration !== generation) pinchScale = 1;
+  pinchGeneration = generation;
+  pinchScale *= factor;
+  if (pinchFrame) return;
+  pinchFrame = requestAnimationFrame(() => {
+    pinchFrame = 0;
+    if (pinchGeneration === generation && !$("reader").hidden) changeZoom(zoom * pinchScale, pinchPoint);
+  });
+}
+
+$("scroll").addEventListener("wheel", event => {
+  if (!event.ctrlKey || !event.deltaY) return;
+  event.preventDefault();
+  const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 160 : 1);
+  queuePinch(Math.exp(between(-delta * .008, -.35, .35)), event.clientX, event.clientY);
+}, {passive:false});
+
+let gestureScale = 1;
+$("scroll").addEventListener("gesturestart", event => {
+  event.preventDefault();
+  gestureScale = 1;
+}, {passive:false});
+$("scroll").addEventListener("gesturechange", event => {
+  if (!Number.isFinite(event.scale) || event.scale <= 0) return;
+  event.preventDefault();
+  queuePinch(event.scale / gestureScale, event.clientX, event.clientY);
+  gestureScale = event.scale;
+}, {passive:false});
+$("zoomIn").onclick = () => changeZoom(zoom + .15);
+$("zoomOut").onclick = () => changeZoom(zoom - .15);
+$("fit").onclick = () => changeZoom(1);
+$("notesButton").onclick = () => showNotes($("notes").hidden);
+$("closeNotes").onclick = () => showNotes(false);
+$("moveNotes").onclick = () => {
+  noteSide = noteSide === "left" ? "right" : "left";
+  showNotes(true);
+};
+$("addPageNote").onclick = () => addNote(true, true);
+$("highlight").onclick = () => addNote(false);
+$("annotate").onclick = () => addNote(true);
+$("cancelSelection").onclick = clearSelection;
+$("copySelection").onclick = () => { void copySelectedText(); };
+$("exportNotes").onclick = exportNotes;
+$("progressPill").onclick = () => setProgressOpen($("progressDetails").hidden);
+document.addEventListener("click", event => {
+  if (!$("progressDetails").hidden && !$("progressDock").contains(event.target)) {
+    setProgressOpen(false);
+  }
+}, true);
+$("resetClock").onclick = () => $("resetClockDialog").showModal();
+$("cancelResetClock").onclick = () => $("resetClockDialog").close();
+$("confirmResetClock").onclick = () => { void resetStudyClock(); };
+$("resetSidebarProgress").onclick = $("resetProgress").onclick = openProgressReset;
+$("cancelResetProgress").onclick = () => $("resetProgressDialog").close();
+$("confirmResetProgress").onclick = () => { void resetReadingProgress(); };
+$("resetProgressDialog").addEventListener("cancel", event => {
+  if ($("confirmResetProgress").disabled) event.preventDefault();
+});
+
+let editingHotkey;
+function effectiveKeys(action) {
+  const custom = settings.hotkeys?.[action];
+  return custom ? [custom] : hotkeys[action].keys;
+}
+
+function keyCombination(event) {
+  let key = event.key;
+  if (!key || ["Alt","AltGraph","Control","Meta","Shift","Dead","Unidentified"].includes(key)) return null;
+  if (key === " ") key = "Space";
+  if (event.altKey && /^Key[A-Z]$/.test(event.code)) key = event.code.slice(3);
+  if (event.altKey && /^Digit[0-9]$/.test(event.code)) key = event.code.slice(5);
+  if (key.length === 1) key = key.toLowerCase();
+  const modifiers = [];
+  if (event.ctrlKey) modifiers.push("Ctrl");
+  if (event.metaKey) modifiers.push("Meta");
+  if (event.altKey) modifiers.push("Alt");
+  if (event.shiftKey && key !== "+") modifiers.push("Shift");
+  return [...modifiers, key].join("+");
+}
+
+function hotkeyLabel(key) {
+  return key.replace("Meta+", "⌘ ").replace("ArrowUp", "↑").replace("ArrowDown", "↓")
+    .replace("ArrowLeft", "←").replace("ArrowRight", "→").replace(/\b[a-z]$/, letter => letter.toUpperCase());
+}
+
+function drawHotkeys() {
+  $("hotkeysList").innerHTML = Object.entries(hotkeys).map(([action, binding]) =>
+    '<div class="settings-row"><span>' + binding.label + '</span><button class="button small hotkey" type="button" ' +
+    'data-hotkey="' + action + '" aria-pressed="' + (editingHotkey === action) + '">' +
+    (editingHotkey === action ? "Press keys…" : effectiveKeys(action).map(hotkeyLabel).map(html).join(" / ")) +
+    "</button></div>").join("");
+}
+
+function focusHotkey(action) {
+  $("hotkeysList").querySelector('[data-hotkey="' + action + '"]')?.focus();
+}
+
+$("hotkeysList").onclick = event => {
+  const button = event.target.closest("[data-hotkey]");
+  if (!button) return;
+  editingHotkey = button.dataset.hotkey;
+  drawHotkeys();
+  focusHotkey(editingHotkey);
+  $("hotkeysStatus").textContent = "Press a shortcut or Esc to cancel.";
+};
+$("hotkeysList").onkeydown = event => {
+  if (!editingHotkey || event.target.dataset.hotkey !== editingHotkey) return;
+  if (event.key === "Tab") {
+    editingHotkey = null;
+    event.target.textContent = effectiveKeys(event.target.dataset.hotkey).map(hotkeyLabel).join(" / ");
+    event.target.setAttribute("aria-pressed", false);
+    $("hotkeysStatus").textContent = "Shortcut editing cancelled.";
+    return;
+  }
+  event.preventDefault();
+  const action = editingHotkey;
+  if (event.key !== "Escape") {
+    const key = keyCombination(event);
+    if (!key || event.repeat) return;
+    const conflict = Object.keys(hotkeys).find(other => other !== action && effectiveKeys(other).includes(key));
+    if (conflict) {
+      $("hotkeysStatus").textContent = hotkeyLabel(key) + " is already assigned to " + hotkeys[conflict].label + ".";
+      return;
+    }
+    preference("hotkeys", {...settings.hotkeys, [action]:key});
+  }
+  editingHotkey = null;
+  drawHotkeys();
+  focusHotkey(action);
+  $("hotkeysStatus").textContent = event.key === "Escape" ? "Shortcut editing cancelled." : "Shortcut saved.";
+};
+
+document.addEventListener("keydown", event => {
+  if (document.querySelector?.("dialog[open]")) return;
+  if (event.key === "Escape" && $("pages").classList.contains("capturing-diagram")) {
+    event.preventDefault();
+    stopDiagramCapture();
+    return;
+  }
+  if (!$("spotifyPlaybackPanel").hidden && $("spotifyDetails").getAttribute?.("aria-expanded") === "true" && event.key === "Escape") {
+    event.preventDefault();
+    closeSpotifyPlayback(true);
+    return;
+  }
+  if (!$("spotifyIdlePanel").hidden && $("spotifyIdle").getAttribute?.("aria-expanded") === "true" && event.key === "Escape") {
+    event.preventDefault();
+    closeSpotifyStatus(true);
+    return;
+  }
+  const editing = event.target.matches?.("input,textarea,select,[contenteditable]");
+  const key = keyCombination(event);
+  if (!$("reader").hidden && (!editing || event.ctrlKey || event.metaKey) && effectiveKeys("find").includes(key)) {
+    event.preventDefault();
+    openFind();
+    return;
+  }
+  if (!$("findBar").hidden && event.key === "Escape") {
+    event.preventDefault();
+    closeFind();
+    return;
+  }
+  if (editing) return;
+  if (selection && (key === "Ctrl+c" || key === "Meta+c")) {
+    event.preventDefault();
+    void copySelectedText();
+    return;
+  }
+  if (controlsHidden && event.key === "Escape") {
+    event.preventDefault();
+    setControlsHidden(false);
+    return;
+  }
+  const action = Object.keys(hotkeys).find(name => (!hotkeys[name].reader || !$("reader").hidden) &&
+    effectiveKeys(name).includes(key));
+  if (action) {
+    event.preventDefault();
+    if (!event.repeat || !hotkeys[action].once) hotkeys[action].run();
+  } else if (event.key === "Escape") {
+    if (selection) clearSelection();
+    else if (!$("progressDetails").hidden) setProgressOpen(false);
+    else if (!$("notes").hidden) showNotes(false);
+  }
+});
+document.addEventListener("visibilitychange", () => {
+  syncSpotifyVisibility();
+  lastTick = performance.now();
+  if (document.hidden) flushTime(true);
+});
+if (localWindow) {
+  window.addEventListener("focus", () => window.folioBridge.focus(true));
+  window.addEventListener("blur", () => window.folioBridge.focus(false));
+  window.addEventListener("pagehide", () => {
+    clock();
+    flushStudyClock(true, call);
+    for (const [key, record] of progressWrites) {
+      progressWrites.delete(key);
+      call("progress", record.doc.id, record.page, record.ms, null, record.scope, record.epoch).catch(() => {});
+    }
+    if (collection) readingUpdates?.postMessage(collection.scope);
+  });
+}
+if (readingUpdates) {
+  readingUpdates.onmessage = event => {
+    if (event.data === collection?.scope) scheduleReadingSync();
+  };
+}
+setInterval(() => { clock(); updateClocks(); }, 500);
+setInterval(flushTime, 2000);
+
+async function boot() {
+  try {
+    const data = await call("boot");
+    nativeClipboard = Boolean(data.nativeClipboard);
+    settings = {...settings,...data.settings};
+    if (!Object.hasOwn(themes, settings.colorTheme)) {
+      preference("colorTheme", "margin");
+    }
+    focused = data.focused;
+    recent = data.recent;
+    appearance();
+    applyPageLayout();
+    showRecent();
+    const active = await call("booted");
+    focused = localWindow ? document.hasFocus() : active;
+    void setupWindowControls();
+    spotifyReady = true;
+    syncSpotifyVisibility();
+    if (data.initial) await openCollection(data.initial.path, data.initial.kind, data.initial.page, data.initial.scope);
+  } catch (error) {
+    tell("Margin couldn’t start. " + error.message);
+    call("startupError", error.message).catch(() => {});
+  }
+}
+void boot();
